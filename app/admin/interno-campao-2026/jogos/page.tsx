@@ -16,6 +16,7 @@ export default async function JogosInternoAdminPage() {
     prisma.match.findMany({
       where: { championshipId: championship.id }, orderBy: [{ round: "asc" }, { scheduledAt: "asc" }],
       include: {
+        stage: { select: { name: true } },
         events: { where: { type: { in: ["GOL", "CARTAO_AMARELO", "CARTAO_AZUL", "CARTAO_VERMELHO"] } } },
         participations: true,
         homeTeam: { include: { players: { where: { championshipId: championship.id }, include: { registration: true }, orderBy: { registration: { fullName: "asc" } } } } },
@@ -25,7 +26,7 @@ export default async function JogosInternoAdminPage() {
   ]);
   const categories = new Map(championshipTeams.map((team) => [team.teamId, team.groupLabel === "MASTER" ? "MASTER" : "ADULTO"] as const));
   const data: AdminMatch[] = matches.map((match) => ({
-    id: match.id, category: categories.get(match.homeTeamId) ?? "ADULTO", round: match.round, scheduledAt: match.scheduledAt?.toISOString() ?? null,
+    id: match.id, category: categories.get(match.homeTeamId) ?? "ADULTO", round: match.round, stageName: match.stage?.name ?? null, scheduledAt: match.scheduledAt?.toISOString() ?? null,
     homeScore: match.homeScore, awayScore: match.awayScore, status: match.status, matchReport: match.matchReport,
     events: match.events.map((event) => ({ player: event.player, playerId: event.playerId, teamId: event.teamId, type: event.type as "GOL" | "CARTAO_AMARELO" | "CARTAO_AZUL" | "CARTAO_VERMELHO", quantity: event.quantity })),
     participations: match.participations.map((item) => ({ playerId: item.playerId, teamId: item.teamId, goals: item.goals, yellowCards: item.yellowCards, redCards: item.redCards })),

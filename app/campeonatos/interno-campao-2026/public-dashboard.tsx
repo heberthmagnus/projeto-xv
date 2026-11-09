@@ -8,7 +8,7 @@ import { RulesModule } from "./regulation-module";
 import { RoundPoster } from "./round-poster";
 
 type Category = "ADULTO" | "MASTER";
-type Tab = "CLASSIFICACAO" | "SIMULADOR" | "ESTATISTICAS" | "ELENCOS" | "REGULAMENTO" | "FOLDER";
+type Tab = "CLASSIFICACAO" | "FASES_FINAIS" | "SIMULADOR" | "ESTATISTICAS" | "ELENCOS" | "REGULAMENTO" | "FOLDER";
 
 type Team = { category: Category; order: number; name: string; slug: string | null; icon: string | null; players: string[]; shirtImageUrl?: string | null; sponsor?: { name: string; logoUrl: string } | null };
 export type Game = {
@@ -48,6 +48,7 @@ type Props = { teams: Team[]; matches: Game[]; suspensions: Suspension[]; initia
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: "CLASSIFICACAO", label: "Classificação" },
+  { id: "FASES_FINAIS", label: "Fases finais" },
   { id: "SIMULADOR", label: "Simulador" },
   { id: "ESTATISTICAS", label: "Estatísticas" },
   { id: "ELENCOS", label: "Elencos" },
@@ -66,6 +67,10 @@ export function CampaoPublicDashboard({ teams, matches, suspensions, initialRoun
   const categoryMatches = useMemo(
     () => matches.filter((match) => match.category === category),
     [matches, category],
+  );
+  const classificationMatches = useMemo(
+    () => categoryMatches.filter((match) => !match.stage || match.stage.stageType === "RODADA"),
+    [categoryMatches],
   );
   const rounds = useMemo(
     () => [...new Set(categoryMatches.map((match) => match.round))].sort((a, b) => a - b),
@@ -122,12 +127,14 @@ export function CampaoPublicDashboard({ teams, matches, suspensions, initialRoun
       {tab === "CLASSIFICACAO" ? (
         <section className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,0.8fr)]">
           <div className="grid content-start gap-3">
-            <StandingsTable label={label} teams={categoryTeams} matches={categoryMatches} />
-            <ChampionshipHighlights label={label} teams={categoryTeams} matches={categoryMatches} />
+            <StandingsTable label={label} teams={categoryTeams} matches={classificationMatches} />
+            <ChampionshipHighlights label={label} teams={categoryTeams} matches={classificationMatches} />
           </div>
           <RoundPanel label={label} games={games} round={selectedRound} rounds={rounds} onRoundChange={setRound} />
         </section>
       ) : null}
+
+      {tab === "FASES_FINAIS" ? <FinalStages label={label} teams={categoryTeams} matches={classificationMatches} /> : null}
 
       {tab === "SIMULADOR" ? <StandingsSimulator label={label} teams={categoryTeams} matches={categoryMatches} /> : null}
       {tab === "FOLDER" ? <RoundPoster matches={matches} initialRound={initialFolderRound ?? selectedRound} /> : null}
@@ -259,9 +266,11 @@ function StandingsTable({ label, teams, matches, simulatedScores, title = "Tabel
               return <tr key={team.name} className="border-b border-[#E5E7EB] text-[#444]">
                 <td className="py-3 pr-3 text-lg font-medium text-[#303030]">
                   <span className="inline-flex items-center">
-                    <span className={`w-9 shrink-0 font-normal ${index < 4 ? "text-[#1267E8]" : "text-[#159447]"}`}>{index + 1}</span>
+                    <span className={`w-9 shrink-0 font-normal ${index < 3 ? "text-[#1267E8]" : index < 6 ? "text-[#B89020]" : "text-[#159447]"}`}>{index + 1}</span>
                     <CountryFlag icon={team.icon} name={team.name} className="mr-2 w-7 shrink-0" />
                     {team.slug ? <Link href={`/campeonatos/interno-campao-2026/times/${team.slug}`} className="hover:text-[#8B6914] hover:underline">{team.name}</Link> : <span>{team.name}</span>}
+                    {index < 3 ? <span className="ml-2 rounded-full bg-[#EAF2FF] px-2 py-0.5 text-[0.62rem] font-black uppercase tracking-wide text-[#1267E8]">Semifinal</span> : null}
+                    {index >= 3 && index < 6 ? <span className="ml-2 rounded-full bg-[#FFF4D6] px-2 py-0.5 text-[0.62rem] font-black uppercase tracking-wide text-[#8B6914]">Repescagem</span> : null}
                   </span>
                 </td>
                 <td className="bg-[#F4F4F5] px-4 py-3 text-center text-lg font-black">{entry.points}</td>
@@ -281,6 +290,28 @@ function StandingsTable({ label, teams, matches, simulatedScores, title = "Tabel
     </section>
   );
 }
+
+function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; matches: Game[] }) {
+  const standings = useMemo(() => buildStandings(teams, matches), [teams, matches]);
+  const [first, second, third, fourth, fifth, sixth] = standings;
+  const hasSixTeams = standings.length >= 6;
+  const classificationComplete = matches.length > 0 && matches.every((match) => ["FINALIZADO", "CANCELADO"].includes(match.status));
+  if (!hasSixTeams) return <section className="xv-card"><h2 className="text-2xl font-black">Fases finais</h2><p className="mt-2 text-sm text-[#6B7280]">A repescagem deste regulamento é exibida quando a categoria tiver ao menos seis equipes classificadas.</p></section>;
+  const team = (entry: StandingEntry | undefined, fallback: string) => entry?.team.name ?? fallback;
+  const rescueTeams = [{ entry: fourth, seed: 4, bonus: 1 }, { entry: fifth, seed: 5, bonus: 0 }, { entry: sixth, seed: 6, bonus: 0 }];
+  const rescueFixtures: Array<[StandingEntry | undefined, StandingEntry | undefined, string]> = [[fourth, sixth, "Jogo 1"], [sixth, fifth, "Jogo 2"], [fifth, fourth, "Jogo 3"]];
+  return <section className="grid gap-4">
+    <section className="overflow-hidden rounded-[24px] bg-[#121212] text-white shadow-[0_14px_32px_rgba(16,16,16,0.18)]">
+      <div className="relative overflow-hidden px-5 py-6 sm:px-7"><div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_center,rgba(184,144,32,0.38),transparent_67%)]"/><div className="relative"><p className="text-[0.7rem] font-black uppercase tracking-[.22em] text-[#E8D193]">Campeonato Interno XV · {label}</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-3xl font-black tracking-tight sm:text-4xl">Rota para a taça</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Repescagem, semifinal e final em uma única transmissão. Os confrontos acompanham a classificação oficial.</p></div><span className={`rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wide ${classificationComplete ? "border-[#C9A94A] bg-[#B89020] text-white" : "border-white/20 bg-white/10 text-[#F7EBC6]"}`}>{classificationComplete ? "Classificados confirmados" : "Projeção ao vivo"}</span></div></div></div>
+    </section>
+    <section className="grid gap-4 xl:grid-cols-[minmax(18rem,0.72fr)_minmax(0,1.28fr)]">
+      <article className="xv-card overflow-hidden"><div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[#8B6914]">Fase 2</p><h3 className="mt-1 text-2xl font-black">Repescagem</h3></div><span className="grid h-10 w-10 place-items-center rounded-full bg-[#FFF4D6] text-lg">⚽</span></div><p className="mt-3 text-sm leading-6 text-[#6B7280]">O 4º entra com vantagem de um ponto. Os critérios de desempate são os mesmos da primeira fase.</p><div className="mt-4 overflow-hidden rounded-2xl border border-[#E5E7EB]"><div className="grid grid-cols-[1fr_3rem_3rem] bg-[#1A1A1A] px-3 py-2 text-[0.65rem] font-black uppercase tracking-[.14em] text-white/75"><span>Time</span><span className="text-center">Bônus</span><span className="text-center">Pts</span></div>{rescueTeams.map(({ entry, seed, bonus }) => <div key={seed} className={`grid grid-cols-[1fr_3rem_3rem] items-center border-t border-[#E5E7EB] px-3 py-3 ${seed === 4 ? "bg-[#FFFCF2]" : "bg-white"}`}><span className="flex min-w-0 items-center gap-2 font-black text-[#303030]"><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs ${seed === 4 ? "bg-[#B89020] text-white" : "bg-[#F4F4F5] text-[#52525B]"}`}>{seed}º</span><span className="truncate">{team(entry, "A definir")}</span></span><span className="text-center text-sm font-black text-[#8B6914]">{bonus ? "+1" : "–"}</span><span className="text-center text-lg font-black tabular-nums">{bonus}</span></div>)}</div><div className="mt-4 grid gap-2">{rescueFixtures.map(([home, away, game]) => <div key={game} className="rounded-xl border border-[#E5E7EB] bg-[#FCFCFC] px-3 py-2.5"><p className="text-[0.65rem] font-black uppercase tracking-[.14em] text-[#8B6914]">{game} · 2 × 15 min</p><p className="mt-1 text-sm font-bold text-[#303030]">{team(home, "A definir")} <span className="px-1 text-[#B89020]">×</span> {team(away, "A definir")}</p></div>)}</div><p className="mt-4 rounded-xl bg-[#F4F4F5] px-3 py-2 text-xs font-semibold leading-5 text-[#52525B]">O 4º descansa entre o primeiro e o terceiro jogo.</p></article>
+      <article className="xv-card overflow-hidden"><div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[#8B6914]">Mata-mata</p><h3 className="mt-1 text-2xl font-black">Chave do título</h3></div><span className="grid h-10 w-10 place-items-center rounded-full bg-[#FFF4D6] text-lg">🏆</span></div><div className="xv-table-scroll mt-5"><div className="grid min-w-[720px] grid-cols-[minmax(12rem,1fr)_2.5rem_minmax(13rem,1fr)_2.5rem_minmax(10rem,0.7fr)] grid-rows-[1fr_auto_1fr] items-center gap-y-5"><div className="col-start-1 row-start-1"><BracketMatch title="Semifinal A" home={`${team(first, "1º colocado")} · 1º`} away="Vencedor da repescagem" advantage="Empate favorece o 1º"/></div><div className="col-start-2 row-start-1 flex h-full items-end pb-5"><span className="h-px w-full bg-[#D4B051]"/><span className="-ml-1.5 text-[#B89020]">›</span></div><div className="col-start-1 row-start-3"><BracketMatch title="Semifinal B" home={`${team(second, "2º colocado")} · 2º`} away={`${team(third, "3º colocado")} · 3º`} advantage="Empate favorece o 2º"/></div><div className="col-start-2 row-start-3 flex h-full items-start pt-5"><span className="h-px w-full bg-[#D4B051]"/><span className="-ml-1.5 text-[#B89020]">›</span></div><div className="col-start-3 row-start-2"><BracketMatch featured title="Grande final" home="Vencedor da semifinal A" away="Vencedor da semifinal B" advantage="Empate: prorrogação e pênaltis"/></div><div className="col-start-4 row-start-2 flex items-center"><span className="h-px w-full bg-[#D4B051]"/><span className="-ml-1.5 text-[#B89020]">›</span></div><div className="col-start-5 row-start-2 rounded-2xl border border-[#E8D193] bg-[#FFFCF2] p-4 text-center"><span className="text-4xl">🏆</span><p className="mt-2 text-[0.65rem] font-black uppercase tracking-[.18em] text-[#8B6914]">Campeão 2026</p><p className="mt-1 text-lg font-black text-[#303030]">A definir</p></div></div><div className="mt-6 border-t border-dashed border-[#D4D4D8] pt-5"><p className="text-[0.65rem] font-black uppercase tracking-[.16em] text-[#6B7280]">Disputa paralela</p><div className="mt-2 max-w-sm"><BracketMatch title="3º lugar" home="Perdedor da semifinal A" away="Perdedor da semifinal B" advantage="Empate: prorrogação e pênaltis"/></div></div></div></article>
+    </section>
+  </section>;
+}
+
+function BracketMatch({ title, home, away, advantage, featured = false }: { title: string; home: string; away: string; advantage: string; featured?: boolean }) { return <article className={`rounded-2xl border p-3 shadow-sm ${featured ? "border-[#D4B051] bg-[#FFFCF2]" : "border-[#E5E7EB] bg-[#FCFCFC]"}`}><p className="text-[0.65rem] font-black uppercase tracking-[.14em] text-[#8B6914]">{title}</p><div className="mt-2 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white"><p className="truncate px-2.5 py-2 text-sm font-bold text-[#303030]">{home}</p><p className="border-y border-[#E5E7EB] px-2.5 py-1 text-center text-xs font-black text-[#B89020]">×</p><p className="truncate px-2.5 py-2 text-sm font-bold text-[#303030]">{away}</p></div><p className="mt-2 text-xs font-semibold text-[#6B7280]">{advantage}</p></article>; }
 
 function StandingsSimulator({ label, teams, matches }: { label: string; teams: Team[]; matches: Game[] }) {
   const [simulatedScores, setSimulatedScores] = useState<SimulatedScores>({});
@@ -367,12 +398,14 @@ export function CardsModule({ label, matches, suspensions }: { label: string; ma
           player.yellowBalance = 0;
           leftClassificationStage = true;
         }
-        // Art. 23: vermelho anula amarelo/azul do mesmo jogo; azul anula o amarelo
-        // e vale como um amarelo no acumulado.
-        if (game.totals.VERMELHO > 0) { game.totals.AMARELO = 0; game.totals.AZUL = 0; }
-        else if (game.totals.AZUL > 0) { game.totals.AMARELO = 0; game.totals.AZUL = 1; }
-        else if (game.totals.AMARELO > 0) game.totals.AMARELO = 1;
-        const yellowForAccumulation = game.totals.AMARELO + game.totals.AZUL;
+        // O histórico precisa reproduzir exatamente o que foi lançado na súmula.
+        // Para a regra disciplinar, porém, vermelho anula amarelo/azul no mesmo
+        // jogo e azul ocupa a mesma posição de um amarelo no acumulado.
+        const yellowForAccumulation = game.totals.VERMELHO > 0
+          ? 0
+          : game.totals.AMARELO > 0 || game.totals.AZUL > 0
+            ? 1
+            : 0;
         player.yellowBalance = (player.yellowBalance + yellowForAccumulation) % 3;
         for (const type of ["AMARELO", "AZUL", "VERMELHO"] as const) player.totals[type] += game.totals[type];
       }

@@ -9,7 +9,7 @@ type EventType = "GOL" | "CARTAO_AMARELO" | "CARTAO_AZUL" | "CARTAO_VERMELHO";
 type Team = { id: string; name: string; shortName: string | null; icon: string | null; players: Array<{ id: string; profileId: string | null; name: string }> };
 type SheetReview = { homeScore: number; awayScore: number; teams: Array<{ name: string; played: string[]; goals: Array<{ name: string; quantity: number }>; cards: Array<{ name: string; label: string; quantity: number }> }>; warnings: string[] };
 export type AdminMatch = {
-  id: string; category: "ADULTO" | "MASTER"; round: number; scheduledAt: string | null; homeScore: number | null; awayScore: number | null; status: string; matchReport: string | null;
+  id: string; category: "ADULTO" | "MASTER"; round: number; stageName: string | null; scheduledAt: string | null; homeScore: number | null; awayScore: number | null; status: string; matchReport: string | null;
   events: Array<{ player: string; playerId: string | null; teamId: string | null; type: EventType; quantity: number }>;
   participations: Array<{ playerId: string; teamId: string; goals: number; yellowCards: number; redCards: number }>;
   homeTeam: Team; awayTeam: Team;

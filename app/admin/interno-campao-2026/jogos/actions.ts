@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { normalizeFullName, syncAthleteProfileFromRegistration } from "@/lib/athlete-profiles";
 import { getPreferredPlayerName } from "@/lib/player-display-name";
 import { syncPredictionPoolsForMatch, syncPredictionPoolSchedule } from "@/lib/bolao-recalculation";
+import { syncCampaoPlayoffs } from "@/lib/campao-playoffs";
 
 const basePath = "/admin/interno-campao-2026/jogos";
 // A atualização da súmula recalcula o histórico disciplinar completo do atleta.
@@ -96,6 +97,7 @@ export async function saveCompleteMatchSheet(_: MatchSaveState, formData: FormDa
         await syncDisciplinarySuspensions(tx, championship.id, playerId, teamId);
       }
       await refreshSuspensionStatuses(tx, championship.id, [match.homeTeamId, match.awayTeamId]);
+      await syncCampaoPlayoffs(tx, championship.id);
     }, matchSheetTransactionOptions);
     finish();
     return { status: "success", message: "Todas as alterações da súmula foram salvas." };
@@ -121,6 +123,7 @@ export async function saveMatchResult(formData: FormData) {
     const bolao = await syncPredictionPoolsForMatch(tx, id);
     if (bolao.poolIds.length) await tx.administrativeAudit.create({ data: { actorId: actor.id, action: "prediction_pool.reprocess", target: `Match:${id}`, previous: { trigger: "official_result" }, next: { poolIds: bolao.poolIds, recalculatedPredictions: bolao.recalculatedPredictions } } });
     await refreshSuspensionStatuses(tx, championship.id, [before.homeTeamId, before.awayTeamId]);
+    await syncCampaoPlayoffs(tx, championship.id);
   }, matchSheetTransactionOptions);
   finish();
 }
