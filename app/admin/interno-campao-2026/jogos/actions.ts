@@ -20,7 +20,7 @@ export type MatchSaveState = { status: "idle" | "success" | "error"; message: st
 
 export async function saveCompleteMatchSheet(_: MatchSaveState, formData: FormData): Promise<MatchSaveState> {
   try {
-    const actor = await requireSportsAdmin();
+    const actor = await requirePermission("match.result.manage");
     const matchId = String(formData.get("matchId") || "").trim();
     const homeScore = Number(formData.get("homeScore"));
     const awayScore = Number(formData.get("awayScore"));
@@ -146,7 +146,7 @@ export async function saveMatchSchedule(formData: FormData) {
 
 export async function cancelMatch(_: MatchSaveState, formData: FormData): Promise<MatchSaveState> {
   try {
-    const actor = await requireSportsAdmin();
+    const actor = await requirePermission("match.result.manage");
     const championship = await ensureInternoCampao2026Championship();
     const id = String(formData.get("matchId") || "").trim();
     if (!id) throw new Error("Partida não encontrada.");

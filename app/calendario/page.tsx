@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InteractiveCalendar } from "./interactive-calendar";
 import { connection } from "next/server";
 import { DatabaseUnavailableNotice } from "@/components/ui/DatabaseUnavailableNotice";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -245,8 +246,6 @@ export default async function CalendarioPage({
   );
   const monthEvents = filterCalendarEventsByMonth(allEvents, year, month);
   const yearEvents = filterCalendarEventsByYear(allEvents, year);
-  const monthGrid = getCalendarMonthGrid(year, month);
-  const monthlyEventsByDate = buildEventsByDate(monthEvents);
   const yearlyEventsByDate = buildEventsByDate(yearEvents);
   const todayKey = getCalendarDateKey(new Date());
   const copaEventsInMonth = filterCalendarEventsByMonth(
@@ -406,10 +405,17 @@ export default async function CalendarioPage({
 
           {view === "month" ? (
             <>
-              <MonthlyCalendarView
-                monthGrid={monthGrid}
-                eventsByDate={monthlyEventsByDate}
-                todayKey={todayKey}
+              <InteractiveCalendar
+                year={year}
+                month={month}
+                events={monthEvents.map((event) => ({
+                  id: event.id,
+                  title: event.title,
+                  start: event.startsAt.toISOString(),
+                  href: event.href,
+                  color: EVENT_TYPE_META[event.type].border,
+                  textColor: EVENT_TYPE_META[event.type].color,
+                }))}
               />
               <MobileAgendaList events={monthEvents} />
             </>
@@ -425,56 +431,6 @@ export default async function CalendarioPage({
         </section>
       </PageContainer>
     </main>
-  );
-}
-
-function MonthlyCalendarView({
-  monthGrid,
-  eventsByDate,
-  todayKey,
-}: {
-  monthGrid: ReturnType<typeof getCalendarMonthGrid>;
-  eventsByDate: Map<string, CalendarEventItem[]>;
-  todayKey: string;
-}) {
-  return (
-    <div className="xv-table-scroll">
-      <div className="xv-calendar-month-frame" style={calendarFrameStyle}>
-        <div className="xv-calendar-weekdays" style={weekdayHeaderRowStyle}>
-          {CALENDAR_WEEKDAY_LABELS.map((label, index) => (
-            <div
-              key={`${label}-${index}`}
-              className="xv-calendar-weekday-cell"
-              style={weekdayHeaderCellStyle}
-            >
-              {label}
-            </div>
-          ))}
-        </div>
-
-        <div style={weeksStackStyle}>
-          {monthGrid.map((week, weekIndex) => (
-            <div key={`week-${weekIndex}`} style={weekRowStyle}>
-              {week.map((day) => {
-                const dateKey = getCalendarDateKey(day.date);
-                const events = eventsByDate.get(dateKey) || [];
-
-                return (
-                  <CalendarDayCell
-                    key={dateKey}
-                    day={day}
-                    dateKey={dateKey}
-                    events={events}
-                    todayKey={todayKey}
-                    compact={false}
-                  />
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -1203,39 +1159,6 @@ const infoNoticeTextStyle: React.CSSProperties = {
   margin: 0,
   color: "#4B5563",
   lineHeight: 1.6,
-};
-
-const calendarFrameStyle: React.CSSProperties = {
-  display: "grid",
-  gap: 10,
-  minWidth: 640,
-};
-
-const weekdayHeaderRowStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
-  gap: 8,
-};
-
-const weekdayHeaderCellStyle: React.CSSProperties = {
-  textAlign: "center",
-  padding: "10px 0",
-  borderRadius: 10,
-  background: "#FCF7E6",
-  color: "#8B6914",
-  fontWeight: 800,
-  fontSize: 14,
-};
-
-const weeksStackStyle: React.CSSProperties = {
-  display: "grid",
-  gap: 8,
-};
-
-const weekRowStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
-  gap: 8,
 };
 
 const dayCellStyle: React.CSSProperties = {

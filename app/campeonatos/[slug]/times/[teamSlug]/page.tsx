@@ -71,6 +71,26 @@ export default async function ChampionshipTeamPublicPage({
   const team = championship.teamEntry.team;
   const standing = championship.currentStanding;
   const isCampao = slug === "interno-campao-2026";
+  const completedMatches = championship.teamMatches.filter((match) =>
+    match.status === "FINALIZADO" && match.teamScore !== null && match.opponentScore !== null,
+  );
+  const recentResults = completedMatches.slice(-5).reverse().map((match) =>
+    match.teamScore! > match.opponentScore! ? "V" : match.teamScore === match.opponentScore ? "E" : "D",
+  );
+  const scorers = new Map<string, number>();
+  const cards = { yellow: 0, blue: 0, red: 0 };
+  for (const match of championship.matches) {
+    if (match.homeTeam.id !== team.id && match.awayTeam.id !== team.id) continue;
+    for (const item of match.participations) {
+      if (item.teamId !== team.id) continue;
+      const name = item.player.nickname || item.player.fullName;
+      if (item.goals) scorers.set(name, (scorers.get(name) ?? 0) + item.goals);
+      cards.yellow += item.yellowCards;
+      cards.red += item.redCards;
+    }
+    cards.blue += match.events.filter((event) => event.teamId === team.id).reduce((total, event) => total + event.quantity, 0);
+  }
+  const topScorers = [...scorers].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"));
 
   if (isCampao) return <CampaoTeamPage championship={championship} now={new Date().getTime()} />;
 
@@ -202,18 +222,24 @@ export default async function ChampionshipTeamPublicPage({
 
             <article className="xv-card">
               <span className="inline-flex rounded-full bg-[#F3F4F6] px-3 py-1 text-[0.72rem] font-bold uppercase tracking-[0.16em] text-[#4B5563]">
-                Proximo bloco
+                Campanha e disciplina
               </span>
               <h2 className="mt-3 text-[1.35rem] font-black tracking-tight text-[#101010]">
-                Estatisticas do time
+                Estatísticas do time
               </h2>
-              <div className="mt-4 rounded-2xl border border-dashed border-[#D1D5DB] bg-[#FAFAFA] px-4 py-5">
-                <div className="text-base font-bold text-[#101010]">Em preparacao</div>
-                <div className="mt-1 text-sm leading-6 text-[#4B5563]">
-                  Aqui entram artilharia, desempenho por jogo, historico e outros
-                  indicadores do time sem precisar refazer a estrutura da pagina.
-                </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {[
+                  ["Jogos", standing?.gamesPlayed ?? completedMatches.length],
+                  ["Vitórias", standing?.wins ?? 0],
+                  ["Empates", standing?.draws ?? 0],
+                  ["Derrotas", standing?.losses ?? 0],
+                  ["Gols feitos", standing?.goalsFor ?? 0],
+                  ["Gols sofridos", standing?.goalsAgainst ?? 0],
+                ].map(([label, value]) => <div key={label} className="rounded-xl bg-[#F8F7F4] p-3 text-center"><div className="text-xs font-semibold text-[#6B7280]">{label}</div><div className="mt-1 text-xl font-black">{value}</div></div>)}
               </div>
+              <div className="mt-4 rounded-xl border border-[#E5E7EB] p-3"><h3 className="text-sm font-black">Últimos resultados</h3><p className="mt-2 text-sm text-[#4B5563]">{recentResults.length ? recentResults.join(" · ") + " (V vitória, E empate, D derrota)" : "Nenhum jogo finalizado."}</p></div>
+              <div className="mt-3 rounded-xl border border-[#E5E7EB] p-3"><h3 className="text-sm font-black">Artilheiros do time</h3>{topScorers.length ? <ol className="mt-2 space-y-1 text-sm">{topScorers.map(([name, goals]) => <li key={name} className="flex justify-between gap-3"><span>{name}</span><strong>{goals} {goals === 1 ? "gol" : "gols"}</strong></li>)}</ol> : <p className="mt-2 text-sm text-[#6B7280]">Nenhum gol atribuído a jogador.</p>}</div>
+              <div className="mt-3 rounded-xl border border-[#E5E7EB] p-3"><h3 className="text-sm font-black">Cartões registrados</h3><p className="mt-2 text-sm text-[#4B5563]">Amarelos: {cards.yellow} · Azuis: {cards.blue} · Vermelhos: {cards.red}</p></div>
             </article>
           </div>
         </section>

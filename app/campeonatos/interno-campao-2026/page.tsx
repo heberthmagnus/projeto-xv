@@ -80,7 +80,7 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
     const nextGame = nextGameByTeamId.get(item.team.id);
     return nextGame ? [[`${item.playerId}:${item.team.id}`, { playerId: item.playerId, name: getPreferredPlayerName(item.player.nickname, item.player.fullName), reason: item.reason, team: item.team.shortName || item.team.name, icon: item.team.icon, nextGame, category: categoryByTeamId.get(item.team.id) ?? "ADULTO" }] as const] : [];
   })).values());
-  const initialRounds = getDefaultRoundsByCategory(matches, now);
+  const initialRounds = getDefaultRoundsByCategory(matches.filter((match) => !match.stage || match.stage.stageType === "RODADA"), now);
   return <main className="xv-page-shell-soft" style={{ padding: "12px 0 24px" }}><PageContainer><CampaoPublicDashboard teams={teams} matches={matches} suspensions={suspensions} initialRounds={initialRounds} initialFolderRound={Number.isInteger(requestedFolder) && requestedFolder > 0 && matches.some((match) => match.round === requestedFolder && match.status !== "CANCELADO") ? requestedFolder : undefined} /></PageContainer></main>;
 }
 

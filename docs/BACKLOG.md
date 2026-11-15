@@ -2,6 +2,15 @@
 
 Este documento complementa o backlog existente do site; não substitui seus itens. Os módulos abaixo são planejamento e não estão autorizados para implementação nesta fase.
 
+## Chatbot de dados com IA local
+
+- Desenvolver um chatbot no site para perguntas sobre peladas, jogos, equipes e classificação, respeitando as permissões de cada usuário. A primeira pergunta de referência é: “Qual time tem mais chance de ganhar o campeonato?”.
+- Calcular probabilidades no servidor a partir da classificação, resultados e partidas restantes; apresentar a metodologia, a data dos dados e a incerteza. A IA explica o cálculo, sem executar SQL livre nem alterar dados.
+- Hospedar Ollama e um modelo a validar no desktop que fica ligado continuamente para as impressões 3D. Hardware informado: Ryzen 9 5900X, 64 GB de RAM e GPU com 12 GB de VRAM. Confirmar sistema operacional e modelo exato da GPU quando houver acesso ao desktop.
+- Conectar o site ao serviço por canal protegido, com autenticação entre servidores, limites de uso e monitoramento. Não expor a API local do Ollama diretamente à internet.
+- Testar qualidade e velocidade do modelo antes da liberação aos associados. O Qwen3 8B está instalado no MacBook para experimentos, mas não foi validado para o chatbot; seu uso no Strix teve falhas de chamadas de ferramentas.
+- Configurar o desktop e integrar o site quando o proprietário estiver junto à máquina. Até lá, manter apenas como planejamento.
+
 ## Bolões on-line
 
 - Criar bolões independentes para Adulto e Master, cada qual com participantes, palpites, multiplicadores, pontuação e classificações próprios. Um associado poderá aderir a um ou aos dois; não haverá classificação combinada.
@@ -44,3 +53,9 @@ Este documento complementa o backlog existente do site; não substitui seus iten
 ## Intercâmbio Clube XV e Álvares Cabral
 
 - Planejar página institucional sobre a relação com o Clube de Natação e Regatas Álvares Cabral, em Vitória, Espírito Santo, incluindo história do intercâmbio, informações institucionais, eventos, visitas, fotos e atividades relevantes. Não implementar nesta fase.
+
+## Repescagem e fases finais do Campão 2026
+
+- Repescagem Adulto em 28/11/2026: 13h15, 14h00 e 14h45; Master em 29/11/2026: 08h, 08h45 e 09h30. Jogos de 35 minutos (15 + 5 + 15) e 10 minutos entre jogos. Todas as equipes devem estar presentes desde o primeiro horário; tolerância de 15 minutos somente para o primeiro jogo.
+- Ao gerar as partidas oficiais após o fim da classificação, gravar esses horários em `scheduledAt` e conciliar partidas já existentes, para que calendário, súmula e tela pública usem a mesma fonte. Validar conflito de campo antes da gravação.
+- Evoluir a chave visual de semifinal e final para uma tabela de jogos com horários, placares e participantes reais. Confirmar as datas dessas fases antes de publicar um calendário oficial; a imagem fornecida serve como referência de estilo.
