@@ -51,10 +51,14 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
     players: entry.team.players.map((player) => getPreferredPlayerName(player.registration.nickname, player.registration.fullName)),
   }));
   const matches = championship.matches.map((match) => {
-    const matchLabel = `Rodada ${match.round} · ${match.homeTeam.shortName || match.homeTeam.name} ${match.homeScore ?? "–"} × ${match.awayScore ?? "–"} ${match.awayTeam.shortName || match.awayTeam.name}`;
+    const homeSlot = match.slots.find((slot) => slot.side === "HOME" && !slot.resolvedTeamId);
+    const awaySlot = match.slots.find((slot) => slot.side === "AWAY" && !slot.resolvedTeamId);
+    const homeName = homeSlot?.label || match.homeTeam.shortName || match.homeTeam.name;
+    const awayName = awaySlot?.label || match.awayTeam.shortName || match.awayTeam.name;
+    const matchLabel = `Rodada ${match.round} · ${homeName} ${match.homeScore ?? "–"} × ${match.awayScore ?? "–"} ${awayName}`;
     return {
       id: match.id,
-      category: (categoryByTeamId.get(match.homeTeam.id) ?? "ADULTO") as "MASTER" | "ADULTO",
+      category: getMatchCategory(categoryByTeamId.get(match.homeTeam.id), match.notes),
       round: match.round,
       order: match.roundNumber ?? 0,
       stage: match.stage,
@@ -62,12 +66,12 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
       status: match.status,
       homeScore: match.homeScore,
       awayScore: match.awayScore,
-      home: match.homeTeam.shortName || match.homeTeam.name,
-      homeSlug: match.homeTeam.slug,
-      homeIcon: match.homeTeam.icon,
-      away: match.awayTeam.shortName || match.awayTeam.name,
-      awaySlug: match.awayTeam.slug,
-      awayIcon: match.awayTeam.icon,
+      home: homeName,
+      homeSlug: homeSlot ? null : match.homeTeam.slug,
+      homeIcon: homeSlot ? null : match.homeTeam.icon,
+      away: awayName,
+      awaySlug: awaySlot ? null : match.awayTeam.slug,
+      awayIcon: awaySlot ? null : match.awayTeam.icon,
       scorers: match.participations.filter((item) => item.goals > 0).map((item) => ({ name: getPreferredPlayerName(item.player.nickname, item.player.fullName), team: item.team.shortName || item.team.name, icon: item.team.icon, quantity: item.goals })),
       cards: [
         ...match.participations.flatMap((item) => [
@@ -99,7 +103,7 @@ const getCampaoPublicData = unstable_cache(async () => {
     select: {
       teams: { orderBy: { displayOrder: "asc" }, select: { groupLabel: true, displayOrder: true, shirtImageUrl: true, sponsors: { where: { isPrimary: true }, take: 1, select: { sponsor: { select: { name: true, logoUrl: true } } } }, team: { select: { id: true, name: true, shortName: true, slug: true, icon: true, players: { where: { championship: { slug: "interno-campao-2026" } }, orderBy: { rosterOrder: "asc" }, select: { registration: { select: { fullName: true, nickname: true, athleteProfileId: true } } } } } } } },
       suspensions: { where: { status: "ATIVA" }, select: { playerId: true, reason: true, player: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } },
-      matches: { orderBy: [{ round: "asc" }, { scheduledAt: "asc" }], select: { id: true, round: true, roundNumber: true, scheduledAt: true, status: true, homeScore: true, awayScore: true, stage: { select: { order: true, stageType: true, name: true } }, participations: { where: { OR: [{ goals: { gt: 0 } }, { yellowCards: { gt: 0 } }, { redCards: { gt: 0 } }] }, select: { goals: true, yellowCards: true, redCards: true, player: { select: { id: true, fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, events: { where: { type: "CARTAO_AZUL" }, select: { player: true, playerId: true, quantity: true, athlete: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, homeTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } }, awayTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } } } },
+      matches: { orderBy: [{ round: "asc" }, { scheduledAt: "asc" }], select: { id: true, round: true, roundNumber: true, scheduledAt: true, status: true, notes: true, homeScore: true, awayScore: true, stage: { select: { order: true, stageType: true, name: true } }, slots: { select: { side: true, label: true, resolvedTeamId: true } }, participations: { where: { OR: [{ goals: { gt: 0 } }, { yellowCards: { gt: 0 } }, { redCards: { gt: 0 } }] }, select: { goals: true, yellowCards: true, redCards: true, player: { select: { id: true, fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, events: { where: { type: "CARTAO_AZUL" }, select: { player: true, playerId: true, quantity: true, athlete: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, homeTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } }, awayTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } } } },
     },
   });
 }, ["interno-campao-2026-public"], {
@@ -109,4 +113,9 @@ const getCampaoPublicData = unstable_cache(async () => {
 
 function normalizePlayerName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+}
+
+function getMatchCategory(category: "ADULTO" | "MASTER" | undefined, notes: string | null) {
+  if (category) return category;
+  return notes?.startsWith("CAMPAO_PLAYOFF:MASTER:") ? "MASTER" : "ADULTO";
 }

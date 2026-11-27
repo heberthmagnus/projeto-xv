@@ -421,15 +421,16 @@ function knockoutLoser(key: string, home: StandingEntry | undefined, away: Stand
 function SimulationMatch({ title, home, away, score, onChange, gameKey, tieMessage, tieWinner, onTieWinner }: { title: string; home: StandingEntry | undefined; away: StandingEntry | undefined; score?: PlayoffScore; onChange: (key: string, side: "home" | "away", value: string) => void; gameKey?: string; tieMessage?: string; tieWinner?: string; onTieWinner?: Dispatch<SetStateAction<Record<string, string>>> }) { const key = gameKey ?? title; const draw = score?.home !== undefined && score.home === score.away; return <article className="rounded-xl border border-[#E5E7EB] bg-[#FCFCFC] p-3"><p className="text-xs font-black uppercase tracking-[.14em] text-[#8B6914]">{title}</p><div className="mt-3 grid grid-cols-[minmax(0,1fr)_2rem_2.5rem_1rem_2.5rem_2rem_minmax(0,1fr)] items-center gap-1"><span className="justify-self-end">{home?.team.icon ? <CountryFlag icon={home.team.icon} name={home.team.name} className="w-6"/> : null}</span><span className="truncate text-right text-sm font-bold">{home?.team.name ?? "A definir"}</span><input type="number" min="0" inputMode="numeric" value={score?.home ?? ""} onChange={(event) => onChange(key, "home", event.target.value)} className="h-9 rounded-lg border border-[#D4D4D8] bg-white text-center font-black" aria-label={`Placar de ${home?.team.name ?? "casa"}`}/><span className="text-center text-[#8B6914]">×</span><input type="number" min="0" inputMode="numeric" value={score?.away ?? ""} onChange={(event) => onChange(key, "away", event.target.value)} className="h-9 rounded-lg border border-[#D4D4D8] bg-white text-center font-black" aria-label={`Placar de ${away?.team.name ?? "visitante"}`}/><span>{away?.team.icon ? <CountryFlag icon={away.team.icon} name={away.team.name} className="w-6"/> : null}</span><span className="truncate text-left text-sm font-bold">{away?.team.name ?? "A definir"}</span></div>{tieMessage ? <p className="mt-2 text-xs text-[#6B7280]">{tieMessage}</p> : null}{draw && onTieWinner && home && away ? <div className="mt-3"><p className="text-xs font-semibold text-[#6B7280]">Quem vence na prorrogação/pênaltis?</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => onTieWinner((current) => ({ ...current, [key]: home.team.name }))} className={`rounded-lg px-2 py-1 text-xs font-bold ${tieWinner === home.team.name ? "bg-[#B89020] text-white" : "border border-[#D4D4D8]"}`}>{home.team.name}</button><button type="button" onClick={() => onTieWinner((current) => ({ ...current, [key]: away.team.name }))} className={`rounded-lg px-2 py-1 text-xs font-bold ${tieWinner === away.team.name ? "bg-[#B89020] text-white" : "border border-[#D4D4D8]"}`}>{away.team.name}</button></div></div> : null}</article>; }
 
 function RoundPanel({ label, games, round, rounds, onRoundChange }: { label: string; games: Game[]; round: number; rounds: number[]; onRoundChange: (round: number) => void }) {
+  const phaseName = getPhaseName(round, games);
   return (
     <section className="xv-card">
       <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Categoria {label}</p>
-          <h2 className="mt-1 text-2xl font-black tracking-tight">Jogos</h2>
+          <h2 className="mt-1 text-2xl font-black tracking-tight">{phaseName}</h2>
         </div>
         <select value={round} onChange={(event) => onRoundChange(Number(event.target.value))} className="rounded-xl border border-[#D4D4D8] bg-white px-3 py-2 text-sm font-bold">
-          {rounds.map((item) => <option key={item} value={item}>{item}ª rodada</option>)}
+          {rounds.map((item) => <option key={item} value={item}>{getPhaseName(item, item === round ? games : [])}</option>)}
         </select>
       </div>
       <div className="divide-y divide-[#E5E7EB]">
@@ -437,6 +438,15 @@ function RoundPanel({ label, games, round, rounds, onRoundChange }: { label: str
       </div>
     </section>
   );
+}
+
+function getPhaseName(round: number, games: Game[]) {
+  const stage = games[0]?.stage;
+  if (stage?.name) return stage.name;
+  if (round === 11) return "Repescagem";
+  if (round === 12) return "Semifinais";
+  if (round === 13) return "Finais e disputa de 3º lugar";
+  return `${round}ª rodada`;
 }
 
 function StatisticsAndDiscipline({ label, matches, suspensions }: { label: string; matches: Game[]; suspensions: Suspension[] }) {
