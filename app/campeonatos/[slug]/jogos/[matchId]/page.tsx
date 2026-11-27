@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
+import { DatabaseUnavailableNotice } from "@/components/ui/DatabaseUnavailableNotice";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { TeamFlag } from "@/components/championship/TeamFlag";
 import { getPreferredPlayerName } from "@/lib/player-display-name";
 import { prisma } from "@/lib/prisma";
+import { executePrismaWithFallback } from "@/lib/prisma-safe";
 import { getChampionshipBasePath } from "@/lib/routes";
 
 type Params = Promise<{
@@ -15,16 +19,14 @@ type Params = Promise<{
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug, matchId } = await params;
-  const match = await prisma.match.findFirst({
-    where: {
-      id: matchId,
-      championship: { slug },
-    },
-    select: {
-      homeTeam: { select: { name: true, shortName: true, icon: true } },
-      awayTeam: { select: { name: true, shortName: true, icon: true } },
-    },
-  });
+  // React cache makes metadata and the page share this single read in one render.
+  // This matters because this deployment deliberately allows only one Prisma
+  // connection per function instance.
+  const { data: match } = await executePrismaWithFallback(
+    () => getMatchDetails(slug, matchId),
+    null,
+    `campeonatos:${slug}:jogo:${matchId}:metadata`,
+  );
 
   if (!match) {
     return { title: "Jogo não encontrado | Clube XV" };
@@ -39,7 +41,80 @@ export default async function MatchDetailsPage({ params }: { params: Params }) {
   await connection();
 
   const { slug, matchId } = await params;
-  const match = await prisma.match.findFirst({
+  const { data: match, databaseUnavailable } = await executePrismaWithFallback(
+    () => getMatchDetails(slug, matchId),
+    null,
+    `campeonatos:${slug}:jogo:${matchId}`,
+  );
+
+  if (databaseUnavailable) {
+    return (
+      <main className="xv-page-shell-soft">
+        <div className="xv-page-container xv-page-container-medium">
+          <DatabaseUnavailableNotice description="Os dados desta partida não puderam ser buscados agora. Tente novamente em alguns instantes." />
+        </div>
+      </main>
+    );
+  }
+
+  if (!match) {
+    notFound();
+  }
+
+  const blueCardRows = match.events.filter((event) => event.quantity > 0);
+
+  return (
+    <main className="xv-page-shell-soft">
+      <PageContainer className="grid gap-4 md:gap-6">
+        <Link href={getChampionshipBasePath(match.championship.slug)} className="inline-flex min-h-10 items-center rounded-full border border-[#D4D4D8] bg-white px-4 text-sm font-bold text-[#303030] transition hover:border-[#B89020] hover:text-[#8B6914]">← Voltar ao campeonato</Link>
+
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px_minmax(0,1fr)]">
+          <div className="xv-card p-4 text-center xl:col-span-3">
+            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Placar</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xl font-black text-[#101010] sm:flex-nowrap sm:text-2xl">
+              <span className="whitespace-nowrap">{match.homeTeam.shortName || match.homeTeam.name}</span>
+              <TeamFlag icon={match.homeTeam.icon} className="w-8 sm:w-10" />
+              <span className="whitespace-nowrap text-3xl text-[#8B6914] sm:text-4xl">{match.homeScore ?? "-"} <span className="text-[#A3A3A3]">×</span> {match.awayScore ?? "-"}</span>
+              <TeamFlag icon={match.awayTeam.icon} className="w-8 sm:w-10" />
+              <span className="whitespace-nowrap">{match.awayTeam.shortName || match.awayTeam.name}</span>
+            </div>
+          </div>
+
+          <TeamResultCard team={match.homeTeam} participations={match.participations.filter((item) => item.teamId === match.homeTeam.id)} blueCards={blueCardRows.filter((item) => item.teamId === match.homeTeam.id)} />
+
+          <aside className="xv-card text-center">
+            <div className="text-left">
+            <h2 className="text-lg font-black text-[#101010]">Dados do jogo</h2>
+            <div className="mt-4 grid gap-3 text-sm text-[#4B5563]">
+              <InfoRow label="Árbitro" value={match.referee || "-"} />
+              <InfoRow label="Data" value={formatDate(match.scheduledAt)} />
+              <InfoRow label="Horário" value={formatTime(match.scheduledAt)} />
+              <InfoRow label="Rodada" value={String(match.round)} />
+              <InfoRow label="Fase" value={match.stage?.name || "-"} />
+              <InfoRow label="Folga" value={getByeFromNotes(match.notes) || "-"} />
+            </div>
+            </div>
+          </aside>
+
+          <TeamResultCard team={match.awayTeam} participations={match.participations.filter((item) => item.teamId === match.awayTeam.id)} blueCards={blueCardRows.filter((item) => item.teamId === match.awayTeam.id)} />
+        </section>
+
+        <section className="xv-card">
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Documento da partida</p>
+          <h2 className="mt-1 text-2xl font-black">Súmula do jogo</h2>
+          {match.matchReport ? (
+            <p className="mt-4 whitespace-pre-wrap leading-7 text-[#374151]">{match.matchReport}</p>
+          ) : (
+            <p className="mt-4 text-[#6B7280]">A súmula desta partida ainda não foi publicada.</p>
+          )}
+        </section>
+      </PageContainer>
+    </main>
+  );
+}
+
+const getCachedMatchDetails = unstable_cache(async (slug: string, matchId: string) => {
+  return prisma.match.findFirst({
     where: {
       id: matchId,
       championship: { slug },
@@ -133,62 +208,14 @@ export default async function MatchDetailsPage({ params }: { params: Params }) {
       },
     },
   });
+}, ["championship-match-details"], {
+  revalidate: 30,
+  tags: ["championship-public"],
+});
 
-  if (!match) {
-    notFound();
-  }
-
-  const blueCardRows = match.events.filter((event) => event.quantity > 0);
-
-  return (
-    <main className="xv-page-shell-soft">
-      <PageContainer className="grid gap-4 md:gap-6">
-        <Link href={getChampionshipBasePath(match.championship.slug)} className="inline-flex min-h-10 items-center rounded-full border border-[#D4D4D8] bg-white px-4 text-sm font-bold text-[#303030] transition hover:border-[#B89020] hover:text-[#8B6914]">← Voltar ao campeonato</Link>
-
-        <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px_minmax(0,1fr)]">
-          <div className="xv-card p-4 text-center xl:col-span-3">
-            <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Placar</p>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xl font-black text-[#101010] sm:flex-nowrap sm:text-2xl">
-              <span className="whitespace-nowrap">{match.homeTeam.shortName || match.homeTeam.name}</span>
-              <TeamFlag icon={match.homeTeam.icon} className="w-8 sm:w-10" />
-              <span className="whitespace-nowrap text-3xl text-[#8B6914] sm:text-4xl">{match.homeScore ?? "-"} <span className="text-[#A3A3A3]">×</span> {match.awayScore ?? "-"}</span>
-              <TeamFlag icon={match.awayTeam.icon} className="w-8 sm:w-10" />
-              <span className="whitespace-nowrap">{match.awayTeam.shortName || match.awayTeam.name}</span>
-            </div>
-          </div>
-
-          <TeamResultCard team={match.homeTeam} participations={match.participations.filter((item) => item.teamId === match.homeTeam.id)} blueCards={blueCardRows.filter((item) => item.teamId === match.homeTeam.id)} />
-
-          <aside className="xv-card text-center">
-            <div className="text-left">
-            <h2 className="text-lg font-black text-[#101010]">Dados do jogo</h2>
-            <div className="mt-4 grid gap-3 text-sm text-[#4B5563]">
-              <InfoRow label="Árbitro" value={match.referee || "-"} />
-              <InfoRow label="Data" value={formatDate(match.scheduledAt)} />
-              <InfoRow label="Horário" value={formatTime(match.scheduledAt)} />
-              <InfoRow label="Rodada" value={String(match.round)} />
-              <InfoRow label="Fase" value={match.stage?.name || "-"} />
-              <InfoRow label="Folga" value={getByeFromNotes(match.notes) || "-"} />
-            </div>
-            </div>
-          </aside>
-
-          <TeamResultCard team={match.awayTeam} participations={match.participations.filter((item) => item.teamId === match.awayTeam.id)} blueCards={blueCardRows.filter((item) => item.teamId === match.awayTeam.id)} />
-        </section>
-
-        <section className="xv-card">
-          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Documento da partida</p>
-          <h2 className="mt-1 text-2xl font-black">Súmula do jogo</h2>
-          {match.matchReport ? (
-            <p className="mt-4 whitespace-pre-wrap leading-7 text-[#374151]">{match.matchReport}</p>
-          ) : (
-            <p className="mt-4 text-[#6B7280]">A súmula desta partida ainda não foi publicada.</p>
-          )}
-        </section>
-      </PageContainer>
-    </main>
-  );
-}
+const getMatchDetails = cache(async (slug: string, matchId: string) =>
+  getCachedMatchDetails(slug, matchId),
+);
 
 function TeamResultCard({
   team,

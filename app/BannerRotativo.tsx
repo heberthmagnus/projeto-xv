@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { TeamFlag } from "@/components/championship/TeamFlag";
 import type { PosterGame } from "./campeonatos/interno-campao-2026/round-poster";
 
+type BannerGame = PosterGame;
+
 type PeladaBannerType = "CAMPAO" | "CAMPINHO" | null;
 
 type BannerRotativoProps = {
   nextPeladaType: PeladaBannerType;
-  nextRound: { round: number; matches: PosterGame[] } | null;
+  nextRound: { matches: BannerGame[] } | null;
 };
 
 type BannerItem = {
@@ -99,17 +101,21 @@ export function BannerRotativo({ nextPeladaType, nextRound }: BannerRotativoProp
   };
 
   const activeBanner = banners[activeIndex];
-  const heroCopy = getHeroCopy(activeBanner.href, activeIndex === 0 ? nextRound?.round : undefined);
+  const heroCopy = getHeroCopy(activeBanner.href);
   const showRound = activeIndex === 0 && nextRound;
-  const roundGames = showRound ? [...nextRound.matches].sort((a, b) => (a.scheduledAt ? new Date(a.scheduledAt).getTime() : Infinity) - (b.scheduledAt ? new Date(b.scheduledAt).getTime() : Infinity) || a.order - b.order).slice(0, 6) : [];
-  const gamesByDay = Array.from(roundGames.reduce((days, game) => {
-    const date = game.scheduledAt ? new Date(game.scheduledAt) : null;
-    const key = date && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : "sem-data";
-    const games = days.get(key) ?? [];
-    games.push(game);
-    days.set(key, games);
-    return days;
-  }, new Map<string, PosterGame[]>()).entries());
+  // O próximo bloco tem sete jogos enquanto houver a partida atrasada do Master:
+  // 1 pendente, 3 da repescagem Adulto e 3 da repescagem Master.
+  const roundGames = showRound ? [...nextRound.matches].sort((a, b) => (a.scheduledAt ? new Date(a.scheduledAt).getTime() : Infinity) - (b.scheduledAt ? new Date(b.scheduledAt).getTime() : Infinity) || a.order - b.order) : [];
+  const pendingGames = roundGames.filter((game) => game.round <= 10);
+  const rescueGames = roundGames.filter((game) => game.round === 11);
+  const laterGames = roundGames.filter((game) => game.round > 11);
+  const adultRescueGames = rescueGames.filter((game) => game.category === "ADULTO");
+  const masterRescueGames = rescueGames.filter((game) => game.category === "MASTER");
+  const gameSections = [
+    { key: "pending", title: "Jogo pendente · 1ª fase", games: pendingGames },
+    { key: "rescue", title: "Repescagem", games: rescueGames },
+    { key: "next", title: "Próxima fase", games: laterGames },
+  ].filter((section) => section.games.length);
 
   return (
     <section className="w-full px-0 py-0">
@@ -152,7 +158,7 @@ export function BannerRotativo({ nextPeladaType, nextRound }: BannerRotativoProp
                 {activeBanner.ctaLabel}
               </Link>
             </div>
-            {showRound ? <Link href="/campeonatos/interno-campao-2026" aria-label={`Ver jogos da ${nextRound.round}ª rodada no campeonato`} className="block min-w-0 flex-1 rounded-2xl border border-[#f1ca67]/40 bg-black/55 p-3 shadow-[0_16px_45px_rgba(0,0,0,0.35)] backdrop-blur-sm sm:p-4"><div className="mb-2 flex items-center justify-between gap-3"><span className="text-[10px] font-black uppercase tracking-[.15em] text-[#f4d575] sm:text-xs">Próximos confrontos</span><span className="text-[10px] font-bold text-white/70 sm:text-xs">Adulto + Master</span></div><div className="grid grid-cols-2 items-start gap-1.5">{gamesByDay.map(([day, games]) => <div key={day} className="grid min-w-0 gap-1.5">{games.map((game) => <div key={game.id} className="min-w-0 rounded-lg border border-white/10 bg-white/[0.08] px-2 py-1.5 sm:px-3 sm:py-2"><div className="text-[10px] font-bold uppercase tracking-wide text-[#eac873]">{formatBannerDate(game.scheduledAt)} · {game.category === "MASTER" ? "Master" : "Adulto"}</div><div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] font-bold text-white sm:text-sm"><TeamFlag icon={game.homeIcon} className="w-4 shrink-0 sm:w-5" /><span className="min-w-0 truncate">{game.home}</span><span className="mx-0.5 text-[#eac873]">×</span><TeamFlag icon={game.awayIcon} className="w-4 shrink-0 sm:w-5" /><span className="min-w-0 truncate">{game.away}</span></div></div>)}</div>)}</div></Link> : null}
+            {showRound ? <Link href="/campeonatos/interno-campao-2026" aria-label="Ver próximos jogos do campeonato" className="block min-w-0 flex-1 rounded-2xl border border-[#f1ca67]/40 bg-black/55 p-3 shadow-[0_16px_45px_rgba(0,0,0,0.35)] backdrop-blur-sm sm:p-4"><div className="mb-3 flex items-center justify-between gap-3"><span className="text-[10px] font-black uppercase tracking-[.15em] text-[#f4d575] sm:text-xs">Próximos confrontos</span><span className="text-[10px] font-bold text-white/70 sm:text-xs">Adulto + Master</span></div><div className="grid gap-3">{pendingGames.length ? <section><p className="mb-1.5 text-[9px] font-black uppercase tracking-[.14em] text-[#eac873] sm:text-[10px]">Jogo pendente · 1ª fase</p><div className="grid gap-1.5">{pendingGames.map((game) => <BannerGameCard key={game.id} game={game}/>)}</div></section> : null}{rescueGames.length ? <section><p className="mb-1.5 text-[9px] font-black uppercase tracking-[.14em] text-[#eac873] sm:text-[10px]">Repescagem</p><div className="grid gap-3 sm:grid-cols-2"><div className="grid content-start gap-1.5"><p className="text-[9px] font-black uppercase tracking-[.12em] text-white/65">Adulto</p>{adultRescueGames.map((game) => <BannerGameCard key={game.id} game={game}/>)}</div><div className="grid content-start gap-1.5"><p className="text-[9px] font-black uppercase tracking-[.12em] text-white/65">Master</p>{masterRescueGames.map((game) => <BannerGameCard key={game.id} game={game}/>)}</div></div></section> : null}{gameSections.filter((section) => section.key === "next").map((section) => <section key={section.key}><p className="mb-1.5 text-[9px] font-black uppercase tracking-[.14em] text-[#eac873] sm:text-[10px]">{section.title}</p><div className="grid gap-1.5 sm:grid-cols-2">{section.games.map((game) => <BannerGameCard key={game.id} game={game}/>)}</div></section>)}</div></Link> : null}
           </div>
 
           <div className="absolute right-4 top-3 z-10 flex items-center gap-2 sm:bottom-4 sm:left-6 sm:right-auto sm:top-auto md:bottom-6 md:left-12 lg:left-16">
@@ -181,9 +187,12 @@ export function BannerRotativo({ nextPeladaType, nextRound }: BannerRotativoProp
   );
 }
 
-function getHeroCopy(href: string, round?: number) {
+function BannerGameCard({ game }: { game: BannerGame }) {
+  return <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.08] px-2 py-1.5 sm:px-3 sm:py-2"><div className="text-[10px] font-bold uppercase tracking-wide text-[#eac873]">{formatBannerDate(game.scheduledAt)} · {game.category === "MASTER" ? "Master" : "Adulto"}</div><div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] font-bold text-white sm:text-sm"><TeamFlag icon={game.homeIcon} className="w-4 shrink-0 sm:w-5" /><span className="min-w-0 truncate">{game.home}</span><span className="mx-0.5 text-[#eac873]">×</span><TeamFlag icon={game.awayIcon} className="w-4 shrink-0 sm:w-5" /><span className="min-w-0 truncate">{game.away}</span></div></div>;
+}
+
+function getHeroCopy(href: string) {
   if (href.startsWith("/campeonatos/interno-campao-2026")) {
-    if (round) return { heading: `${round}ª rodada da Copa do Mundo XV`, description: "Acompanhe os confrontos, a classificação e tudo sobre o campeonato." };
     return {
       heading: "Acompanhe o Campeonato Interno XV Campão 2026",
       description:

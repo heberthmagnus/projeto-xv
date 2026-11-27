@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState } from "react";
 import Link from "next/link";
 import { TeamFlag } from "@/components/championship/TeamFlag";
 import { safeExternalUrl } from "@/lib/sponsor-links";
@@ -137,7 +137,7 @@ export function CampaoPublicDashboard({ teams, matches, suspensions, initialRoun
 
       {tab === "FASES_FINAIS" ? <FinalStages label={label} teams={categoryTeams} matches={categoryMatches} /> : null}
 
-      {tab === "SIMULADOR" ? <StandingsSimulator label={label} teams={categoryTeams} matches={categoryMatches} /> : null}
+      {tab === "SIMULADOR" ? <PlayoffSimulator label={label} teams={categoryTeams} matches={categoryMatches} /> : null}
       {tab === "FOLDER" ? <RoundPoster matches={matches} initialRound={initialFolderRound ?? selectedRound} /> : null}
       {tab === "ESTATISTICAS" ? <StatisticsAndDiscipline label={label} matches={categoryMatches} suspensions={suspensions} /> : null}
       {tab === "ELENCOS" ? <RosterModule teams={categoryTeams} label={label} /> : null}
@@ -304,6 +304,9 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
   const rescueFixtures: Array<[StandingEntry | undefined, StandingEntry | undefined, string]> = [[fourth, sixth, "A"], [fifth, sixth, "B"], [fourth, fifth, "C"]];
   const rescueDate = label === "Master" ? "Domingo, 29/11/2026" : "Sábado, 28/11/2026";
   const rescueTimes = rescueFixtures.map((_, index) => rescueStartTime(label === "Master" ? "08:00" : "13:15", index));
+  const semifinalTimes = label === "Master" ? { A: "Domingo, 06/12 · 09:15", B: "Domingo, 06/12 · 08:00" } : { A: "Domingo, 06/12 · 10:30", B: "Domingo, 06/12 · 11:45" };
+  const thirdPlaceSchedule = label === "Master" ? "Sábado, 12/12 · 14:00" : "Sábado, 12/12 · 15:15";
+  const finalSchedule = label === "Master" ? "Domingo, 13/12 · 08:30" : "Domingo, 13/12 · 09:45";
   const thirdPlaceMatch = matches.find((match) => match.stage?.stageType === "FINAL" && match.order === 2);
   const semifinals = matches.filter((match) => match.stage?.stageType === "SEMIFINAL");
   const semifinalLoser = (order: number) => {
@@ -328,15 +331,15 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
         </div>
         <div className="xv-table-scroll px-4 py-8">
           <div className="grid min-w-[760px] grid-cols-[minmax(12rem,1fr)_2rem_minmax(16rem,1.2fr)_2rem_minmax(12rem,1fr)] items-center gap-1">
-            <BracketMatch title="Semifinal A" home={`${team(first, "1º colocado")} · 1º`} homeIcon={first?.team.icon} away="Vencedor da repescagem" advantage="Empate favorece o 1º"/>
+            <BracketMatch title="Semifinal A" schedule={semifinalTimes.A} home={`${team(first, "1º colocado")} · 1º`} homeIcon={first?.team.icon} away="Vencedor da repescagem" advantage="Empate favorece o 1º"/>
             <span aria-hidden="true" className="flex items-center text-[#D9B757]"><span className="h-px w-full bg-[#D9B757]"/>›</span>
-            <BracketMatch featured showChampion title="Final" home="Vencedor da semifinal A" away="Vencedor da semifinal B" advantage="Empate: prorrogação e pênaltis"/>
+            <BracketMatch featured showChampion title="Final" schedule={finalSchedule} home="Vencedor da semifinal A" away="Vencedor da semifinal B" advantage="Empate: prorrogação e pênaltis"/>
             <span aria-hidden="true" className="flex items-center text-[#D9B757]">‹<span className="h-px w-full bg-[#D9B757]"/></span>
-            <BracketMatch title="Semifinal B" home={`${team(second, "2º colocado")} · 2º`} homeIcon={second?.team.icon} away={`${team(third, "3º colocado")} · 3º`} awayIcon={third?.team.icon} advantage="Empate favorece o 2º"/>
+            <BracketMatch title="Semifinal B" schedule={semifinalTimes.B} home={`${team(second, "2º colocado")} · 2º`} homeIcon={second?.team.icon} away={`${team(third, "3º colocado")} · 3º`} awayIcon={third?.team.icon} advantage="Empate favorece o 2º"/>
           </div>
           <div className="mx-auto mt-7 max-w-2xl border-t border-[#B89020]/50 pt-5 text-center" aria-label="Disputa do terceiro lugar">
             <p className="text-[0.65rem] font-black uppercase tracking-[.22em] text-[#D9B757]">Disputa pelo 3º lugar</p>
-            <p className="mt-1 text-xs text-[#D9CBA7]">{thirdPlaceMatch ? formatGameDateTime(thirdPlaceMatch.scheduledAt) : "Data a definir"}</p>
+            <p className="mt-1 text-xs text-[#D9CBA7]">{thirdPlaceMatch?.scheduledAt ? formatGameDateTime(thirdPlaceMatch.scheduledAt) : thirdPlaceSchedule}</p>
             <div className="mt-3 grid grid-cols-[minmax(0,1fr)_2rem_3.75rem_2rem_minmax(0,1fr)] items-center gap-2 rounded-xl border border-[#B89020] bg-[#1B1A16] px-3 py-4 text-sm font-bold text-[#F5E7C6]">
               <span className="min-w-0 text-right" title={thirdHome?.name ?? "Perdedor da semifinal A"}>{thirdHome?.slug ? <Link className="hover:underline" href={`/campeonatos/interno-campao-2026/times/${thirdHome.slug}`}>{thirdHome.name}</Link> : thirdHome?.name ?? "Perdedor da semifinal A"}</span>
               <span>{thirdHome?.icon ? <CountryFlag icon={thirdHome.icon} name={thirdHome.name} className="w-6"/> : <span aria-hidden="true" className="opacity-40">🏳️</span>}</span>
@@ -354,15 +357,16 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
 
 function rescueStartTime(firstGame: string, index: number) {
   const [hours, minutes] = firstGame.split(":").map(Number);
-  const gameMinutes = 15 + 5 + 15;
-  const turnaroundMinutes = 10;
+  const gameMinutes = 15 + 10 + 15;
+  const turnaroundMinutes = 15;
   const total = hours * 60 + minutes + index * (gameMinutes + turnaroundMinutes);
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function BracketMatch({ title, home, away, homeIcon, awayIcon, advantage, featured = false, showChampion = false }: { title: string; home: string; away: string; homeIcon?: string | null; awayIcon?: string | null; advantage: string; featured?: boolean; showChampion?: boolean }) {
+function BracketMatch({ title, schedule, home, away, homeIcon, awayIcon, advantage, featured = false, showChampion = false }: { title: string; schedule: string; home: string; away: string; homeIcon?: string | null; awayIcon?: string | null; advantage: string; featured?: boolean; showChampion?: boolean }) {
   return <div className={`min-w-0 ${featured ? "rounded-2xl border border-[#D9B757] bg-[#1B1A16] p-4 text-center" : "p-1"}`}>
     <p className="text-[0.65rem] font-black uppercase tracking-[.18em] text-[#D9B757]">{title}</p>
+    <p className="mt-1 text-[0.68rem] font-bold text-[#D9CBA7]">{schedule}</p>
     {featured ? <div className="my-3 text-4xl" aria-hidden="true">🏆</div> : null}
     <div className="mt-3 overflow-hidden rounded-lg border border-[#B89020] bg-[#1B1A16] text-sm font-bold text-[#F5E7C6]">
       <p className="flex min-h-11 items-center gap-2 border-b border-[#B89020]/50 px-2.5 py-2"><span className="shrink-0">{homeIcon ? <CountryFlag icon={homeIcon} name={home} className="w-6"/> : <span aria-hidden="true" className="opacity-40">🏳️</span>}</span><span>{home}</span></p>
@@ -373,30 +377,48 @@ function BracketMatch({ title, home, away, homeIcon, awayIcon, advantage, featur
   </div>;
 }
 
-function StandingsSimulator({ label, teams, matches }: { label: string; teams: Team[]; matches: Game[] }) {
-  const [simulatedScores, setSimulatedScores] = useState<SimulatedScores>({});
-  const pendingMatches = useMemo(
-    () => matches.filter((match) => !["FINALIZADO", "CANCELADO"].includes(match.status)).sort((left, right) => left.round - right.round || left.order - right.order),
-    [matches],
-  );
-  const completedSimulations = Object.values(simulatedScores).filter((score) => Number.isInteger(score.home) && Number.isInteger(score.away)).length;
+type PlayoffScore = { home?: number; away?: number };
 
-  function updateScore(matchId: string, side: "home" | "away", value: string) {
-    const number = value === "" ? null : Number(value);
-    setSimulatedScores((current) => {
-      const previous = current[matchId] ?? {};
-      const nextScore = { ...previous, [side]: number === null || !Number.isInteger(number) || number < 0 ? undefined : number };
-      if (nextScore.home === undefined && nextScore.away === undefined) {
-        const next = { ...current };
-        delete next[matchId];
-        return next;
-      }
-      return { ...current, [matchId]: nextScore };
-    });
+function PlayoffSimulator({ label, teams, matches }: { label: string; teams: Team[]; matches: Game[] }) {
+  const [scores, setScores] = useState<Record<string, PlayoffScore>>({});
+  const [tieWinners, setTieWinners] = useState<Record<string, string>>({});
+  const classification = useMemo(() => buildStandings(teams, matches.filter((match) => !match.stage || match.stage.stageType === "RODADA")), [teams, matches]);
+  const [first, second, third, fourth, fifth, sixth] = classification;
+  const rescueEntries = [fourth, fifth, sixth].filter(Boolean) as StandingEntry[];
+  const rescueGames = [["rescue-a", fourth, sixth, "Repescagem A"], ["rescue-b", fifth, sixth, "Repescagem B"], ["rescue-c", fourth, fifth, "Repescagem C"]] as const;
+  const rescueTable = rescueEntries.map((entry) => ({ entry, points: entry === fourth ? 1 : 0, goalsFor: 0, goalsAgainst: 0, wins: 0 }));
+  for (const [key, home, away] of rescueGames) {
+    const score = scores[key];
+    if (!home || !away || score?.home === undefined || score?.away === undefined) continue;
+    const homeRow = rescueTable.find((row) => row.entry.team.name === home.team.name)!;
+    const awayRow = rescueTable.find((row) => row.entry.team.name === away.team.name)!;
+    homeRow.goalsFor += score.home; homeRow.goalsAgainst += score.away; awayRow.goalsFor += score.away; awayRow.goalsAgainst += score.home;
+    if (score.home > score.away) { homeRow.points += 3; homeRow.wins += 1; } else if (score.away > score.home) { awayRow.points += 3; awayRow.wins += 1; } else { homeRow.points += 1; awayRow.points += 1; }
   }
+  rescueTable.sort((a, b) => b.points - a.points || b.wins - a.wins || (b.goalsFor - b.goalsAgainst) - (a.goalsFor - a.goalsAgainst) || b.goalsFor - a.goalsFor || a.entry.team.order - b.entry.team.order);
+  const rescueComplete = rescueGames.every(([key, home, away]) => Boolean(home && away && scores[key]?.home !== undefined && scores[key]?.away !== undefined));
+  const rescueWinner = rescueComplete ? rescueTable[0]?.entry : undefined;
+  const semiAHome = first; const semiAAway = rescueWinner; const semiBHome = second; const semiBAway = third;
+  const semiAWinner = knockoutWinner("semi-a", semiAHome, semiAAway, true, scores, tieWinners);
+  const semiBWinner = knockoutWinner("semi-b", semiBHome, semiBAway, true, scores, tieWinners);
+  const semiALoser = knockoutLoser("semi-a", semiAHome, semiAAway, true, scores, tieWinners);
+  const semiBLoser = knockoutLoser("semi-b", semiBHome, semiBAway, true, scores, tieWinners);
+  const finalWinner = knockoutWinner("final", semiAWinner, semiBWinner, false, scores, tieWinners);
+  const thirdWinner = knockoutWinner("third", semiALoser, semiBLoser, false, scores, tieWinners);
 
-  return <section className="grid gap-3"><div className="xv-card py-3"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Categoria {label}</p><h2 className="mt-1 text-2xl font-black">Simular classificação</h2><p className="mt-1 text-sm text-[#6B7280]">Informe resultados para os jogos pendentes e acompanhe a projeção. Isso não altera a classificação oficial.</p></div><div className="grid items-start gap-3 xl:grid-cols-[minmax(20rem,0.85fr)_minmax(0,1.15fr)]"><section className="xv-card"><div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2"><div><h3 className="text-xl font-black">Seus palpites</h3><p className="mt-1 text-sm text-[#6B7280]">{completedSimulations} de {pendingMatches.length} jogo(s) simulados.</p></div>{completedSimulations ? <button type="button" onClick={() => setSimulatedScores({})} className="shrink-0 text-sm font-bold text-[#8B6914] hover:underline">Limpar</button> : null}</div>{pendingMatches.length ? <div className="divide-y divide-[#E5E7EB]">{pendingMatches.map((match) => { const score = simulatedScores[match.id]; return <article key={match.id} className="py-3"><p className="text-xs font-bold text-[#6B7280]">Rodada {match.round} · {formatGameDateTime(match.scheduledAt)}</p><div className="mt-2 grid grid-cols-[minmax(0,1fr)_2.75rem_1.5rem_2.75rem_minmax(0,1fr)] items-center gap-1.5"><span className="truncate text-right text-sm font-bold">{match.home}</span><input type="number" min="0" inputMode="numeric" value={score?.home ?? ""} onChange={(event) => updateScore(match.id, "home", event.target.value)} aria-label={`Placar simulado de ${match.home}`} placeholder="–" className="h-10 w-full rounded-lg border border-[#D4D4D8] bg-white text-center font-black"/><span className="text-center font-black text-[#8B6914]">×</span><input type="number" min="0" inputMode="numeric" value={score?.away ?? ""} onChange={(event) => updateScore(match.id, "away", event.target.value)} aria-label={`Placar simulado de ${match.away}`} placeholder="–" className="h-10 w-full rounded-lg border border-[#D4D4D8] bg-white text-center font-black"/><span className="truncate text-left text-sm font-bold">{match.away}</span></div></article>; })}</div> : <p className="py-8 text-center text-sm text-[#6B7280]">Não há jogos pendentes nesta categoria.</p>}</section><StandingsTable label={label} teams={teams} matches={matches} simulatedScores={simulatedScores} title="Projeção da tabela" description={completedSimulations ? "Inclui os seus resultados simulados." : "Preencha um placar para começar a projeção."}/></div></section>;
+  function setScore(key: string, side: "home" | "away", value: string) {
+    const number = value === "" ? undefined : Number(value);
+    setScores((current) => ({ ...current, [key]: { ...current[key], [side]: Number.isInteger(number) && number! >= 0 ? number : undefined } }));
+  }
+  function clear() { setScores({}); setTieWinners({}); }
+
+  return <section className="grid gap-4"><header className="xv-card"><p className="text-xs font-black uppercase tracking-[.16em] text-[#8B6914]">Categoria {label}</p><h2 className="mt-1 text-2xl font-black">Simular fases finais</h2><p className="mt-1 text-sm text-[#6B7280]">Faça seus cenários para a repescagem e o mata-mata. Nada aqui altera os resultados oficiais.</p></header><div className="grid items-start gap-4 xl:grid-cols-[minmax(20rem,.78fr)_minmax(0,1.22fr)]"><section className="xv-card"><div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-3"><div><p className="text-xs font-black uppercase tracking-[.16em] text-[#8B6914]">Fase 2</p><h3 className="mt-1 text-xl font-black">Repescagem</h3></div><button type="button" onClick={clear} className="text-sm font-bold text-[#8B6914] hover:underline">Limpar</button></div><p className="mt-3 text-sm text-[#6B7280]">O 4º começa com um ponto. Preencha os três confrontos para projetar o classificado.</p><div className="mt-4 grid gap-3">{rescueGames.map(([key, home, away, title]) => <SimulationMatch key={key} gameKey={key} title={title} home={home} away={away} score={scores[key]} onChange={setScore}/>)}</div><div className="mt-4 overflow-hidden rounded-xl border border-[#E5E7EB]"><p className="bg-[#1A1A1A] px-3 py-2 text-xs font-black uppercase tracking-[.14em] text-white">Projeção da repescagem</p>{rescueTable.map((row, index) => <div key={row.entry.team.name} className={`flex items-center justify-between border-t border-[#E5E7EB] px-3 py-2 text-sm ${rescueComplete && index === 0 ? "bg-[#FFFCF2] font-black" : "bg-white"}`}><span className="inline-flex items-center gap-2"><CountryFlag icon={row.entry.team.icon} name={row.entry.team.name} className="w-6"/>{row.entry.team.name}</span><span>{row.points} pts</span></div>)}</div></section><section className="xv-card"><p className="text-xs font-black uppercase tracking-[.16em] text-[#8B6914]">Mata-mata</p><h3 className="mt-1 text-xl font-black">Seu caminho até a taça</h3><div className="mt-4 grid gap-4 lg:grid-cols-2"><SimulationMatch title="Semifinal A" home={semiAHome} away={semiAAway} score={scores["semi-a"]} onChange={setScore} gameKey="semi-a" tieMessage="Empate classifica o 1º colocado"/><SimulationMatch title="Semifinal B" home={semiBHome} away={semiBAway} score={scores["semi-b"]} onChange={setScore} gameKey="semi-b" tieMessage="Empate classifica o 2º colocado"/><SimulationMatch title="Disputa do 3º lugar" home={semiALoser} away={semiBLoser} score={scores.third} onChange={setScore} gameKey="third" tieWinner={tieWinners.third} onTieWinner={setTieWinners}/><SimulationMatch title="Final" home={semiAWinner} away={semiBWinner} score={scores.final} onChange={setScore} gameKey="final" tieWinner={tieWinners.final} onTieWinner={setTieWinners}/></div><div className="mt-5 rounded-2xl border border-[#E8D193] bg-[#FFFCF2] p-4 text-center"><p className="text-3xl">🏆</p><p className="mt-1 text-xs font-black uppercase tracking-[.18em] text-[#8B6914]">Campeão projetado</p><p className="mt-1 text-xl font-black">{finalWinner?.team.name ?? "A definir"}</p>{thirdWinner ? <p className="mt-2 text-sm font-semibold text-[#6B7280]">🥉 3º lugar: {thirdWinner.team.name}</p> : null}</div></section></div></section>;
 }
+
+function knockoutWinner(key: string, home: StandingEntry | undefined, away: StandingEntry | undefined, homeHasDrawAdvantage: boolean, scores: Record<string, PlayoffScore>, tieWinners: Record<string, string>) { const score = scores[key]; if (!home || !away || score?.home === undefined || score?.away === undefined) return undefined; if (score.home > score.away) return home; if (score.away > score.home) return away; return homeHasDrawAdvantage ? home : [home, away].find((entry) => entry.team.name === tieWinners[key]); }
+function knockoutLoser(key: string, home: StandingEntry | undefined, away: StandingEntry | undefined, homeHasDrawAdvantage: boolean, scores: Record<string, PlayoffScore>, tieWinners: Record<string, string>) { const winner = knockoutWinner(key, home, away, homeHasDrawAdvantage, scores, tieWinners); return winner?.team.name === home?.team.name ? away : winner?.team.name === away?.team.name ? home : undefined; }
+
+function SimulationMatch({ title, home, away, score, onChange, gameKey, tieMessage, tieWinner, onTieWinner }: { title: string; home: StandingEntry | undefined; away: StandingEntry | undefined; score?: PlayoffScore; onChange: (key: string, side: "home" | "away", value: string) => void; gameKey?: string; tieMessage?: string; tieWinner?: string; onTieWinner?: Dispatch<SetStateAction<Record<string, string>>> }) { const key = gameKey ?? title; const draw = score?.home !== undefined && score.home === score.away; return <article className="rounded-xl border border-[#E5E7EB] bg-[#FCFCFC] p-3"><p className="text-xs font-black uppercase tracking-[.14em] text-[#8B6914]">{title}</p><div className="mt-3 grid grid-cols-[minmax(0,1fr)_2rem_2.5rem_1rem_2.5rem_2rem_minmax(0,1fr)] items-center gap-1"><span className="justify-self-end">{home?.team.icon ? <CountryFlag icon={home.team.icon} name={home.team.name} className="w-6"/> : null}</span><span className="truncate text-right text-sm font-bold">{home?.team.name ?? "A definir"}</span><input type="number" min="0" inputMode="numeric" value={score?.home ?? ""} onChange={(event) => onChange(key, "home", event.target.value)} className="h-9 rounded-lg border border-[#D4D4D8] bg-white text-center font-black" aria-label={`Placar de ${home?.team.name ?? "casa"}`}/><span className="text-center text-[#8B6914]">×</span><input type="number" min="0" inputMode="numeric" value={score?.away ?? ""} onChange={(event) => onChange(key, "away", event.target.value)} className="h-9 rounded-lg border border-[#D4D4D8] bg-white text-center font-black" aria-label={`Placar de ${away?.team.name ?? "visitante"}`}/><span>{away?.team.icon ? <CountryFlag icon={away.team.icon} name={away.team.name} className="w-6"/> : null}</span><span className="truncate text-left text-sm font-bold">{away?.team.name ?? "A definir"}</span></div>{tieMessage ? <p className="mt-2 text-xs text-[#6B7280]">{tieMessage}</p> : null}{draw && onTieWinner && home && away ? <div className="mt-3"><p className="text-xs font-semibold text-[#6B7280]">Quem vence na prorrogação/pênaltis?</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => onTieWinner((current) => ({ ...current, [key]: home.team.name }))} className={`rounded-lg px-2 py-1 text-xs font-bold ${tieWinner === home.team.name ? "bg-[#B89020] text-white" : "border border-[#D4D4D8]"}`}>{home.team.name}</button><button type="button" onClick={() => onTieWinner((current) => ({ ...current, [key]: away.team.name }))} className={`rounded-lg px-2 py-1 text-xs font-bold ${tieWinner === away.team.name ? "bg-[#B89020] text-white" : "border border-[#D4D4D8]"}`}>{away.team.name}</button></div></div> : null}</article>; }
 
 function RoundPanel({ label, games, round, rounds, onRoundChange }: { label: string; games: Game[]; round: number; rounds: number[]; onRoundChange: (round: number) => void }) {
   return (

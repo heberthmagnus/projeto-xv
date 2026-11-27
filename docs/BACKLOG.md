@@ -11,7 +11,9 @@ Este documento complementa o backlog existente do site; não substitui seus iten
 - Testar qualidade e velocidade do modelo antes da liberação aos associados. O Qwen3 8B está instalado no MacBook para experimentos, mas não foi validado para o chatbot; seu uso no Strix teve falhas de chamadas de ferramentas.
 - Configurar o desktop e integrar o site quando o proprietário estiver junto à máquina. Até lá, manter apenas como planejamento.
 
-## Bolões on-line
+## Bolões on-line — entregue; evoluções futuras
+
+O Bolão XV já possui categorias Adulto e Master independentes, participação de associados ativos, palpites, bloqueio por horário, multiplicador, ranking, regulamento, gestão e recálculo/auditoria quando o resultado oficial muda.
 
 - Criar bolões independentes para Adulto e Master, cada qual com participantes, palpites, multiplicadores, pontuação e classificações próprios. Um associado poderá aderir a um ou aos dois; não haverá classificação combinada.
 - Cada participante terá um palpite válido por partida, com gols do mandante e do visitante, editável até dez minutos antes do início previsto. Usar hora autoritativa do servidor/banco e validar o prazo transacionalmente.
@@ -42,6 +44,8 @@ Este documento complementa o backlog existente do site; não substitui seus iten
 
 ## Evolução dos dados de associados
 
+Já existem ficha única de atleta, nome normalizado, detecção assistida de possíveis duplicidades, mesclagem manual com preservação de histórico, vínculo associado–atleta e a central de pendências cadastrais. A revisão humana da base continua necessária.
+
 - Conciliar códigos oficiais, aprimorar detecção de duplicidades e reconciliação entre associados e atletas, completude cadastral e validação de contatos.
 - Planejar histórico de associação, vínculos familiares, relatórios administrativos e integração com registros financeiros futuros. Preservar uma identidade única por associado em todos os módulos.
 
@@ -56,6 +60,6 @@ Este documento complementa o backlog existente do site; não substitui seus iten
 
 ## Repescagem e fases finais do Campão 2026
 
-- Repescagem Adulto em 28/11/2026: 13h15, 14h00 e 14h45; Master em 29/11/2026: 08h, 08h45 e 09h30. Jogos de 35 minutos (15 + 5 + 15) e 10 minutos entre jogos. Todas as equipes devem estar presentes desde o primeiro horário; tolerância de 15 minutos somente para o primeiro jogo.
+- Repescagem Adulto em 28/11/2026: 13h15, 14h10 e 15h05; Master em 29/11/2026: 08h, 08h55 e 09h50. Jogos de 40 minutos (15 + 10 + 15) e 15 minutos até o próximo jogo. Semifinais em 06/12: Master às 08h00 e 09h15; Adulto às 10h30 e 11h45. Terceiro lugar em 12/12: Master às 14h00 e Adulto às 15h15. Finais em 13/12: Master às 08h30 e Adulto às 09h45. Tolerância de 15 minutos somente para o primeiro jogo de cada dia.
 - Ao gerar as partidas oficiais após o fim da classificação, gravar esses horários em `scheduledAt` e conciliar partidas já existentes, para que calendário, súmula e tela pública usem a mesma fonte. Validar conflito de campo antes da gravação.
 - Evoluir a chave visual de semifinal e final para uma tabela de jogos com horários, placares e participantes reais. Confirmar as datas dessas fases antes de publicar um calendário oficial; a imagem fornecida serve como referência de estilo.

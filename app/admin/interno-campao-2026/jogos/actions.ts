@@ -1,7 +1,7 @@
 "use server";
 
 import { MatchEventType, MatchStatus, Prisma, SuspensionStatus } from "@prisma/client";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireSportsAdmin, requirePermission } from "@/lib/auth";
 import { ensureInternoCampao2026Championship, getRequiredChampionshipBySlug, INTERNO_CAMPAO_2026_SLUG } from "@/lib/championships";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +9,7 @@ import { normalizeFullName, syncAthleteProfileFromRegistration } from "@/lib/ath
 import { getPreferredPlayerName } from "@/lib/player-display-name";
 import { syncPredictionPoolsForMatch, syncPredictionPoolSchedule } from "@/lib/bolao-recalculation";
 import { syncCampaoPlayoffs } from "@/lib/campao-playoffs";
+import { syncCampaoPredictionPoolsInTransaction } from "@/lib/bolao-setup";
 
 const basePath = "/admin/interno-campao-2026/jogos";
 // A atualização da súmula recalcula o histórico disciplinar completo do atleta.
@@ -98,6 +99,7 @@ export async function saveCompleteMatchSheet(_: MatchSaveState, formData: FormDa
       }
       await refreshSuspensionStatuses(tx, championship.id, [match.homeTeamId, match.awayTeamId]);
       await syncCampaoPlayoffs(tx, championship.id);
+      await syncCampaoPredictionPoolsInTransaction(tx);
     }, matchSheetTransactionOptions);
     finish();
     return { status: "success", message: "Todas as alterações da súmula foram salvas." };
@@ -124,6 +126,7 @@ export async function saveMatchResult(formData: FormData) {
     if (bolao.poolIds.length) await tx.administrativeAudit.create({ data: { actorId: actor.id, action: "prediction_pool.reprocess", target: `Match:${id}`, previous: { trigger: "official_result" }, next: { poolIds: bolao.poolIds, recalculatedPredictions: bolao.recalculatedPredictions } } });
     await refreshSuspensionStatuses(tx, championship.id, [before.homeTeamId, before.awayTeamId]);
     await syncCampaoPlayoffs(tx, championship.id);
+    await syncCampaoPredictionPoolsInTransaction(tx);
   }, matchSheetTransactionOptions);
   finish();
 }
@@ -408,6 +411,7 @@ function parseCount(value: FormDataEntryValue | null) {
 }
 
 function finish() {
+  revalidateTag("championship-public", "max");
   revalidatePath(basePath);
   revalidatePath("/campeonatos/interno-campao-2026");
   revalidatePath("/campeonatos/interno-campao-2026/jogos", "layout");

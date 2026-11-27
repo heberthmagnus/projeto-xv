@@ -1,7 +1,10 @@
 import { connection } from "next/server";
+import { unstable_cache } from "next/cache";
+import { DatabaseUnavailableNotice } from "@/components/ui/DatabaseUnavailableNotice";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { getPreferredPlayerName } from "@/lib/player-display-name";
 import { prisma } from "@/lib/prisma";
+import { executePrismaWithFallback } from "@/lib/prisma-safe";
 import { getDefaultRoundsByCategory } from "@/lib/championship-rounds";
 import { CampaoPublicDashboard } from "./public-dashboard";
 
@@ -10,14 +13,20 @@ export const dynamic = "force-dynamic";
 export default async function InternoCampaoPublicPage({ searchParams }: { searchParams: Promise<{ folder?: string }> }) {
   await connection();
   const requestedFolder = Number((await searchParams).folder);
-  const championship = await prisma.championship.findUniqueOrThrow({
-    where: { slug: "interno-campao-2026" },
-    select: {
-      teams: { orderBy: { displayOrder: "asc" }, select: { groupLabel: true, displayOrder: true, shirtImageUrl: true, sponsors: { where: { isPrimary: true }, take: 1, select: { sponsor: { select: { name: true, logoUrl: true } } } }, team: { select: { id: true, name: true, shortName: true, slug: true, icon: true, players: { where: { championship: { slug: "interno-campao-2026" } }, orderBy: { rosterOrder: "asc" }, select: { registration: { select: { fullName: true, nickname: true, athleteProfileId: true } } } } } } } },
-      suspensions: { where: { status: "ATIVA" }, select: { playerId: true, reason: true, player: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } },
-      matches: { orderBy: [{ round: "asc" }, { scheduledAt: "asc" }], select: { id: true, round: true, roundNumber: true, scheduledAt: true, status: true, homeScore: true, awayScore: true, stage: { select: { order: true, stageType: true, name: true } }, participations: { where: { OR: [{ goals: { gt: 0 } }, { yellowCards: { gt: 0 } }, { redCards: { gt: 0 } }] }, select: { goals: true, yellowCards: true, redCards: true, player: { select: { id: true, fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, events: { where: { type: "CARTAO_AZUL" }, select: { player: true, playerId: true, quantity: true, athlete: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, homeTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } }, awayTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } } } },
-    },
-  });
+  const { data: championship, databaseUnavailable } = await executePrismaWithFallback(
+    () => getCampaoPublicData(),
+    null,
+    "campeonatos:interno-campao-2026",
+  );
+
+  if (databaseUnavailable) {
+    return <main className="xv-page-shell-soft" style={{ padding: "12px 0 24px" }}><PageContainer><DatabaseUnavailableNotice description="A tabela do campeonato não pôde buscar os dados mais recentes agora. Tente novamente em alguns instantes." /></PageContainer></main>;
+  }
+
+  if (!championship) {
+    throw new Error("Campeonato Interno Campão 2026 não encontrado.");
+  }
+
   const categoryByTeamId = new Map(championship.teams.map((entry) => [entry.team.id, entry.groupLabel === "MASTER" ? "MASTER" : "ADULTO"] as const));
   const profileIdByTeamAndName = new Map<string, string>();
   const playerNameByTeamAndProfile = new Map<string, string>();
@@ -83,6 +92,20 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
   const initialRounds = getDefaultRoundsByCategory(matches.filter((match) => !match.stage || match.stage.stageType === "RODADA"), now);
   return <main className="xv-page-shell-soft" style={{ padding: "12px 0 24px" }}><PageContainer><CampaoPublicDashboard teams={teams} matches={matches} suspensions={suspensions} initialRounds={initialRounds} initialFolderRound={Number.isInteger(requestedFolder) && requestedFolder > 0 && matches.some((match) => match.round === requestedFolder && match.status !== "CANCELADO") ? requestedFolder : undefined} /></PageContainer></main>;
 }
+
+const getCampaoPublicData = unstable_cache(async () => {
+  return prisma.championship.findUnique({
+    where: { slug: "interno-campao-2026" },
+    select: {
+      teams: { orderBy: { displayOrder: "asc" }, select: { groupLabel: true, displayOrder: true, shirtImageUrl: true, sponsors: { where: { isPrimary: true }, take: 1, select: { sponsor: { select: { name: true, logoUrl: true } } } }, team: { select: { id: true, name: true, shortName: true, slug: true, icon: true, players: { where: { championship: { slug: "interno-campao-2026" } }, orderBy: { rosterOrder: "asc" }, select: { registration: { select: { fullName: true, nickname: true, athleteProfileId: true } } } } } } } },
+      suspensions: { where: { status: "ATIVA" }, select: { playerId: true, reason: true, player: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } },
+      matches: { orderBy: [{ round: "asc" }, { scheduledAt: "asc" }], select: { id: true, round: true, roundNumber: true, scheduledAt: true, status: true, homeScore: true, awayScore: true, stage: { select: { order: true, stageType: true, name: true } }, participations: { where: { OR: [{ goals: { gt: 0 } }, { yellowCards: { gt: 0 } }, { redCards: { gt: 0 } }] }, select: { goals: true, yellowCards: true, redCards: true, player: { select: { id: true, fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, events: { where: { type: "CARTAO_AZUL" }, select: { player: true, playerId: true, quantity: true, athlete: { select: { fullName: true, nickname: true } }, team: { select: { id: true, shortName: true, name: true, icon: true } } } }, homeTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } }, awayTeam: { select: { id: true, shortName: true, name: true, slug: true, icon: true } } } },
+    },
+  });
+}, ["interno-campao-2026-public"], {
+  revalidate: 30,
+  tags: ["championship-public"],
+});
 
 function normalizePlayerName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");

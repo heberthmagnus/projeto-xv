@@ -35,8 +35,8 @@ export async function decidirSolicitacao(data: FormData) {
       const authId = identities[0].id;
       if (request.supabaseAuthId && request.supabaseAuthId !== authId) throw new Error("Identidade divergente; concilie a solicitação antes de aprovar.");
       if (await tx.user.findUnique({ where: { email: request.email }, select: { id: true } })) throw new Error("Já existe uma conta para este e-mail; encaminhe para conciliação.");
-      const matches = await tx.member.findMany({ where: { email: { equals: request.email, mode: "insensitive" } }, select: { id: true, userId: true, status: true, category: true } });
-      const sameName = await tx.member.findMany({ where: { fullName: { equals: request.fullName, mode: "insensitive" } }, select: { id: true } });
+      const matches = await tx.member.findMany({ where: { responsibleMemberId: null, email: { equals: request.email, mode: "insensitive" } }, select: { id: true, userId: true, status: true, category: true } });
+      const sameName = await tx.member.findMany({ where: { responsibleMemberId: null, fullName: { equals: request.fullName, mode: "insensitive" } }, select: { id: true } });
       if (sameName.some((member) => !matches.some((match) => match.id === member.id))) throw new Error("Há outro cadastro com o mesmo nome; concilie os dados antes de aprovar.");
       if (matches.length && (!memberId || matches.length !== 1 || matches[0].id !== memberId)) throw new Error("Já existe associado com este e-mail; selecione o cadastro após confirmar a identidade.");
       if (memberId && (!matches.length || matches[0].id !== memberId || matches[0].userId || matches[0].status !== "ATIVO" || matches[0].category !== category)) throw new Error("Cadastro existente não está disponível, ativo ou com a categoria informada.");

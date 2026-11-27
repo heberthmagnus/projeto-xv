@@ -112,16 +112,22 @@ model Member {
   id                     String                      @id @default(uuid())
   userId                 String?                     @unique
   fullName               String
-  email                  String?                     @unique
+  /// Contato administrativo. Pode ser compartilhado entre um sócio e seu atleta dependente.
+  email                  String?
   phone                  String?
   category               MembershipCategory
   status                 MembershipStatus            @default(ATIVO)
   membershipCode         String?                     @unique
+  responsibleMemberId    String?
   createdAt              DateTime                    @default(now())
   updatedAt              DateTime                    @updatedAt
   user                   User?                       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  responsibleMember      Member?                     @relation("AthleteDependents", fields: [responsibleMemberId], references: [id], onDelete: SetNull)
+  athleteDependents      Member[]                    @relation("AthleteDependents")
   athleteProfile         AthleteProfile?
   predictionParticipants PredictionPoolParticipant[]
+
+  @@index([responsibleMemberId])
 }
 
 model AdministrativeAudit {

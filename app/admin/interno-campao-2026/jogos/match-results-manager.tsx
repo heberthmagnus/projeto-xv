@@ -9,7 +9,7 @@ type EventType = "GOL" | "CARTAO_AMARELO" | "CARTAO_AZUL" | "CARTAO_VERMELHO";
 type Team = { id: string; name: string; shortName: string | null; icon: string | null; players: Array<{ id: string; profileId: string | null; name: string }> };
 type SheetReview = { homeScore: number; awayScore: number; teams: Array<{ name: string; played: string[]; goals: Array<{ name: string; quantity: number }>; cards: Array<{ name: string; label: string; quantity: number }> }>; warnings: string[] };
 export type AdminMatch = {
-  id: string; category: "ADULTO" | "MASTER"; round: number; roundNumber: number; stageName: string | null; scheduledAt: string | null; homeScore: number | null; awayScore: number | null; status: string; matchReport: string | null;
+  id: string; category: "ADULTO" | "MASTER"; round: number; roundNumber: number; stageName: string | null; notes: string | null; scheduledAt: string | null; homeScore: number | null; awayScore: number | null; status: string; matchReport: string | null;
   events: Array<{ player: string; playerId: string | null; teamId: string | null; type: EventType; quantity: number }>;
   participations: Array<{ playerId: string; teamId: string; goals: number; yellowCards: number; redCards: number }>;
   homeTeam: Team; awayTeam: Team;
@@ -24,13 +24,13 @@ export function MatchResultsManager({ matches, initialRounds }: { matches: Admin
   const selectedMatch = selected ? matches.find((match) => match.id === selected.id) ?? selected : null;
   const selectedRound = rounds.includes(round) ? round : (rounds[0] ?? 1);
   const games = filtered.filter((match) => match.round === selectedRound);
-  const selectedPhase = games[0] ? phaseLabel(games[0]) : `${selectedRound}ª rodada`;
+  const selectedPhase = games[0] ? roundPhaseLabel(games) : `${selectedRound}ª rodada`;
 
   useEffect(() => { if (!selected) return; const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSelected(null); }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown); }, [selected]);
 
   return <><section className="xv-card"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#B89020]">Campeonato Interno 2026</p><div className="mt-1"><h1 className="text-2xl font-black">Lançar resultados</h1><p className="mt-2 text-sm text-[#6B7280]">A próxima fase prevista abre automaticamente. Você pode trocar a categoria ou a fase quando precisar.</p><div className="mt-4 flex w-fit rounded-xl border border-[#D4D4D8] p-1" aria-label="Categoria">{(["ADULTO", "MASTER"] as const).map((item) => <button key={item} type="button" onClick={() => { setCategory(item); setRound(initialRounds[item]); }} className={`rounded-lg px-4 py-2 text-sm font-black transition ${category === item ? "bg-[#1A1A1A] text-white" : "text-[#52525B]"}`}>{item === "ADULTO" ? "Adulto" : "Master"}</button>)}</div></div></section>
     <section className="mt-5 xv-card"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] pb-4"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-[#8B6914]">Categoria {category === "ADULTO" ? "Adulto" : "Master"}</p><h2 className="mt-1 text-2xl font-black">{selectedPhase}</h2>{selectedPhase === "Repescagem" ? <p className="mt-1 text-sm text-[#6B7280]">Confronto triangular · 4º, 5º e 6º colocados</p> : null}</div><label className="flex items-center gap-2 text-sm font-bold">Fase<select value={selectedRound} onChange={(event) => setRound(Number(event.target.value))} className="rounded-xl border border-[#D4D4D8] bg-white px-3 py-2.5 font-bold">{rounds.map((item) => <option key={item} value={item}>{phaseLabel(filtered.find((match) => match.round === item)!)}</option>)}</select></label></div>
-      <div className="divide-y divide-[#E5E7EB]">{games.length ? games.map((match) => <button key={match.id} type="button" onClick={() => setSelected(match)} className="grid w-full gap-2 px-2 py-5 text-left transition hover:bg-[#FFFCF2] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4"><div><p className="text-sm font-bold text-[#6B7280]">{match.stageName === "Repescagem" ? `Repescagem ${rescueMatchLabel(match)} · ` : ""}{formatDate(match.scheduledAt)}</p><div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-black"><span className="inline-flex items-center gap-1.5"><TeamFlag icon={match.homeTeam.icon} className="w-6" />{teamName(match.homeTeam)}</span><span className="text-[#8B6914]">{match.homeScore ?? "–"} × {match.awayScore ?? "–"}</span><span className="inline-flex items-center gap-1.5"><TeamFlag icon={match.awayTeam.icon} className="w-6" />{teamName(match.awayTeam)}</span></div></div><span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E7D5A0] bg-white px-3 py-2 text-sm font-black text-[#8B6914]">Lançar dados <span aria-hidden>→</span></span></button>) : <p className="py-10 text-center text-[#6B7280]">Nenhum jogo nesta fase.</p>}</div></section>
+      <div className="divide-y divide-[#E5E7EB]">{games.length ? games.map((match) => <button key={match.id} type="button" onClick={() => setSelected(match)} className="grid w-full gap-2 px-2 py-5 text-left transition hover:bg-[#FFFCF2] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4"><div><p className="text-sm font-bold text-[#6B7280]">{match.stageName === "Repescagem" ? `Repescagem ${rescueMatchLabel(match)} · ` : `${phaseLabel(match)} · `}{formatDate(match.scheduledAt)}</p><div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-black"><span className="inline-flex items-center gap-1.5"><TeamFlag icon={match.homeTeam.icon} className="w-6" />{teamName(match.homeTeam)}</span><span className="text-[#8B6914]">{match.homeScore ?? "–"} × {match.awayScore ?? "–"}</span><span className="inline-flex items-center gap-1.5"><TeamFlag icon={match.awayTeam.icon} className="w-6" />{teamName(match.awayTeam)}</span></div></div><span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E7D5A0] bg-white px-3 py-2 text-sm font-black text-[#8B6914]">Lançar dados <span aria-hidden>→</span></span></button>) : <p className="py-10 text-center text-[#6B7280]">Nenhum jogo nesta fase.</p>}</div></section>
     {selectedMatch ? <MatchModal key={selectedMatch.id} match={selectedMatch} onClose={() => setSelected(null)}/> : null}</>;
 }
 
@@ -126,8 +126,12 @@ function rescueMatchLabel(match: AdminMatch) { return ["A", "B", "C"][match.roun
 function phaseLabel(match: AdminMatch) {
   if (match.stageName === "Repescagem") return "Repescagem";
   if (match.stageName === "Semifinais") return "Semifinal";
-  if (match.stageName === "Finais") return "Final";
+  if (match.stageName?.startsWith("Finais")) return match.notes?.includes(":THIRD") ? "Disputa do 3º lugar" : "Final";
   return `${match.round}ª rodada`;
+}
+function roundPhaseLabel(games: AdminMatch[]) {
+  if (games.some((match) => match.stageName?.startsWith("Finais"))) return "Finais";
+  return phaseLabel(games[0]);
 }
 function formatDate(value: string | null) { return value ? new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(value)) : "Data a definir"; }
 function toInput(value: string | null) { if (!value) return ""; const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(value)); const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ""; return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`; }
