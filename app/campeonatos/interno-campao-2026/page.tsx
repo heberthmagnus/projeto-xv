@@ -52,7 +52,10 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
   }));
   const matches = championship.matches.map((match) => {
     const homeSlot = match.slots.find((slot) => slot.side === "HOME" && !slot.resolvedTeamId);
-    const awaySlot = match.slots.find((slot) => slot.side === "AWAY" && !slot.resolvedTeamId);
+    // Uma semifinal já pode ter recebido o classificado antes da sincronização
+    // da vaga provisória. Nesse caso, use o time real cadastrado na partida.
+    const confirmedSemifinalAway = match.stage?.stageType === "SEMIFINAL" && match.roundNumber === 1 && Boolean(match.awayTeam.slug && !match.awayTeam.slug.startsWith("vaga-"));
+    const awaySlot = match.slots.find((slot) => slot.side === "AWAY" && !slot.resolvedTeamId && !confirmedSemifinalAway);
     const homeName = homeSlot?.label || match.homeTeam.shortName || match.homeTeam.name;
     const awayName = awaySlot?.label || match.awayTeam.shortName || match.awayTeam.name;
     const matchLabel = `Rodada ${match.round} · ${homeName} ${match.homeScore ?? "–"} × ${match.awayScore ?? "–"} ${awayName}`;
