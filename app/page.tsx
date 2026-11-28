@@ -57,7 +57,11 @@ export default async function HomePage() {
     .sort((a, b) => a.scheduledAt!.getTime() - b.scheduledAt!.getTime() || a.round - b.round || (a.roundNumber ?? 0) - (b.roundNumber ?? 0));
   const categoryByTeam = new Map(campao?.teams.map((entry) => [entry.team.id, entry.groupLabel === "MASTER" ? "MASTER" as const : "ADULTO" as const]));
   const pendingRegularMatch = upcomingMatches.find((match) => match.round <= 10);
-  const scheduledRescues = upcomingMatches.filter((match) => match.round === 11);
+  // Preserve a tabela completa enquanto houver jogo da repescagem pendente,
+  // inclusive partidas que já começaram ou foram finalizadas.
+  const scheduledRescues = (campao?.matches ?? []).some((match) => match.round === 11 && match.scheduledAt && !["FINALIZADO", "CANCELADO"].includes(match.status))
+    ? (campao?.matches ?? []).filter((match) => match.round === 11 && match.scheduledAt && match.status !== "CANCELADO")
+    : [];
   // Enquanto existe jogo atrasado da primeira fase, o banner dá prioridade a ele
   // e às duas repescagens. Semis ficam para depois da confirmação dessa etapa.
   const bannerMatches = pendingRegularMatch
@@ -66,8 +70,7 @@ export default async function HomePage() {
       ? scheduledRescues
       : upcomingMatches.slice(0, 8);
   const nextRound = bannerMatches.length ? {
-    // Mostra os próximos jogos reais, mesmo quando há partida atrasada de uma rodada anterior.
-    // Assim, a programação não mistura confrontos finalizados da mesma rodada.
+    // Mostra a programação completa da repescagem enquanto ela estiver em andamento.
     matches: bannerMatches.map((match) => ({ id: match.id, round: match.round, order: match.roundNumber ?? 0, status: match.status, scheduledAt: match.scheduledAt?.toISOString() ?? null, category: match.notes?.match(/CAMPAO_PLAYOFF:(ADULTO|MASTER):/)?.[1] === "MASTER" || categoryByTeam.get(match.homeTeam.id) === "MASTER" ? "MASTER" as const : "ADULTO" as const, home: match.homeTeam.shortName || match.homeTeam.name, homeIcon: match.homeTeam.icon, away: match.awayTeam.shortName || match.awayTeam.name, awayIcon: match.awayTeam.icon })),
   } : null;
   const todayKey = new Intl.DateTimeFormat("en-CA", {
