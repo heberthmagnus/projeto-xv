@@ -62,7 +62,7 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
       round: match.round,
       order: match.roundNumber ?? 0,
       stage: match.stage,
-      scheduledAt: match.scheduledAt?.toISOString() ?? null,
+      scheduledAt: match.scheduledAt ? new Date(match.scheduledAt).toISOString() : null,
       status: match.status,
       homeScore: match.homeScore,
       awayScore: match.awayScore,
@@ -85,8 +85,8 @@ export default async function InternoCampaoPublicPage({ searchParams }: { search
   const now = new Date();
   const nextGameByTeamId = new Map<string, string>();
   for (const match of championship.matches) {
-    if (!match.scheduledAt || match.scheduledAt < now || ["FINALIZADO", "CANCELADO"].includes(match.status)) continue;
-    const label = `Rodada ${match.round} · ${match.homeTeam.shortName || match.homeTeam.name} × ${match.awayTeam.shortName || match.awayTeam.name} · ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(match.scheduledAt)}`;
+    if (!match.scheduledAt || new Date(match.scheduledAt) < now || ["FINALIZADO", "CANCELADO"].includes(match.status)) continue;
+    const label = `Rodada ${match.round} · ${match.homeTeam.shortName || match.homeTeam.name} × ${match.awayTeam.shortName || match.awayTeam.name} · ${new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(match.scheduledAt))}`;
     for (const teamId of [match.homeTeam.id, match.awayTeam.id]) if (!nextGameByTeamId.has(teamId)) nextGameByTeamId.set(teamId, label);
   }
   const suspensions = Array.from(new Map(championship.suspensions.flatMap((item) => {
