@@ -40,6 +40,8 @@ export async function syncCampaoPlayoffs(tx: Prisma.TransactionClient, champions
       // Depois de finalizado/cancelado, nunca substituímos participantes ou horário.
       if (existing.status !== "FINALIZADO" && existing.status !== "CANCELADO") {
         await tx.match.update({ where: { id: existing.id }, data: { scheduledAt, round: data.round, roundNumber: data.roundNumber, homeTeamId: data.homeTeamId, awayTeamId: data.awayTeamId } });
+        await tx.matchSlot.updateMany({ where: { matchId: existing.id, side: "HOME" }, data: { resolvedTeamId: data.homeTeamId } });
+        await tx.matchSlot.updateMany({ where: { matchId: existing.id, side: "AWAY" }, data: { resolvedTeamId: data.awayTeamId } });
       }
       return;
     }
@@ -73,7 +75,7 @@ export async function syncCampaoPlayoffs(tx: Prisma.TransactionClient, champions
     const semiStage = await ensureStage("Semifinais", "SEMIFINAL");
     await createIfMissing({ category, key: "SEMI_B", stageId: semiStage.id, round: maxClassificationRound + 2, roundNumber: 2, homeTeamId: second.id, awayTeamId: third.id });
     const rescue = matches.filter((match) => match.notes?.includes(marker(category, "RESCUE_")));
-    if (!rescue.every((match) => match.status === "FINALIZADO" && match.homeScore !== null && match.awayScore !== null)) continue;
+    if (rescue.length !== 3 || !rescue.every((match) => match.status === "FINALIZADO" && match.homeScore !== null && match.awayScore !== null)) continue;
     const rescueTable = new Map([fourth, fifth, sixth].map((team) => [team.id, { ...team, points: team.id === fourth.id ? 1 : 0, wins: 0, goalsFor: 0, goalsAgainst: 0 }]));
     for (const match of rescue) { const home = rescueTable.get(match.homeTeamId)!; const away = rescueTable.get(match.awayTeamId)!; const hs = match.homeScore!; const as = match.awayScore!; home.goalsFor += hs; home.goalsAgainst += as; away.goalsFor += as; away.goalsAgainst += hs; if (hs > as) { home.points += 3; home.wins++; } else if (as > hs) { away.points += 3; away.wins++; } else { home.points++; away.points++; } }
     const winner = rank([...rescueTable.values()])[0];

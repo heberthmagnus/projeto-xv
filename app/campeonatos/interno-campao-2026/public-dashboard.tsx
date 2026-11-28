@@ -309,6 +309,7 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
   const finalSchedule = label === "Master" ? "Domingo, 13/12 · 08:30" : "Domingo, 13/12 · 09:45";
   const thirdPlaceMatch = matches.find((match) => match.stage?.stageType === "FINAL" && match.order === 2);
   const semifinals = matches.filter((match) => match.stage?.stageType === "SEMIFINAL");
+  const semifinalA = semifinals.find((match) => match.order === 1);
   const semifinalLoser = (order: number) => {
     const game = semifinals.find((match) => match.order === order);
     if (!game || game.status !== "FINALIZADO" || game.homeScore === null || game.awayScore === null) return null;
@@ -331,7 +332,7 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
         </div>
         <div className="xv-table-scroll px-4 py-8">
           <div className="grid min-w-[760px] grid-cols-[minmax(12rem,1fr)_2rem_minmax(16rem,1.2fr)_2rem_minmax(12rem,1fr)] items-center gap-1">
-            <BracketMatch title="Semifinal A" schedule={semifinalTimes.A} home={`${team(first, "1º colocado")} · 1º`} homeIcon={first?.team.icon} away="Vencedor da repescagem" advantage="Empate favorece o 1º"/>
+            <BracketMatch title="Semifinal A" schedule={semifinalTimes.A} home={`${team(first, "1º colocado")} · 1º`} homeIcon={first?.team.icon} away={semifinalA?.away ?? "Vencedor da repescagem"} awayIcon={semifinalA?.awayIcon} advantage="Empate favorece o 1º"/>
             <span aria-hidden="true" className="flex items-center text-[#D9B757]"><span className="h-px w-full bg-[#D9B757]"/>›</span>
             <BracketMatch featured showChampion title="Final" schedule={finalSchedule} home="Vencedor da semifinal A" away="Vencedor da semifinal B" advantage="Empate: prorrogação e pênaltis"/>
             <span aria-hidden="true" className="flex items-center text-[#D9B757]">‹<span className="h-px w-full bg-[#D9B757]"/></span>
