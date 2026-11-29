@@ -9,7 +9,7 @@ function categoryOf(team: TeamRow): Category { return team.groupLabel === "MASTE
 function marker(category: Category, key: string) { return `CAMPAO_PLAYOFF:${category}:${key}`; }
 function playoffDate(category: Category, key: string) {
   const local = category === "MASTER"
-    ? { RESCUE_1: "2026-11-29T08:00", RESCUE_2: "2026-11-29T08:55", RESCUE_3: "2026-11-29T09:50", SEMI_B: "2026-12-06T08:00", SEMI_A: "2026-12-06T09:15", THIRD: "2026-12-12T14:00", FINAL: "2026-12-13T08:30" }
+    ? { RESCUE_1: "2026-11-29T08:00", RESCUE_2: "2026-11-29T08:55", RESCUE_3: "2026-11-29T09:50", SEMI_A: "2026-12-06T08:00", SEMI_B: "2026-12-06T09:15", THIRD: "2026-12-12T14:00", FINAL: "2026-12-13T08:30" }
     : { RESCUE_1: "2026-11-28T13:15", RESCUE_2: "2026-11-28T14:10", RESCUE_3: "2026-11-28T15:05", SEMI_A: "2026-12-06T10:30", SEMI_B: "2026-12-06T11:45", THIRD: "2026-12-12T15:15", FINAL: "2026-12-13T09:45" };
   return new Date(`${local[key as keyof typeof local]}:00-03:00`);
 }

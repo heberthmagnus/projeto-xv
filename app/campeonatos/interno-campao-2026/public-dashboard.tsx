@@ -317,7 +317,7 @@ function FinalStages({ label, teams, matches }: { label: string; teams: Team[]; 
   const rescueFixtures: Array<[StandingEntry | undefined, StandingEntry | undefined, string]> = [[fourth, sixth, "A"], [fifth, sixth, "B"], [fourth, fifth, "C"]];
   const rescueDate = label === "Master" ? "Domingo, 29/11/2026" : "Sábado, 28/11/2026";
   const rescueTimes = rescueFixtures.map((_, index) => rescueStartTime(label === "Master" ? "08:00" : "13:15", index));
-  const semifinalTimes = label === "Master" ? { A: "Domingo, 06/12 · 09:15", B: "Domingo, 06/12 · 08:00" } : { A: "Domingo, 06/12 · 10:30", B: "Domingo, 06/12 · 11:45" };
+  const semifinalTimes = label === "Master" ? { A: "Domingo, 06/12 · 08:00", B: "Domingo, 06/12 · 09:15" } : { A: "Domingo, 06/12 · 10:30", B: "Domingo, 06/12 · 11:45" };
   const thirdPlaceSchedule = label === "Master" ? "Sábado, 12/12 · 14:00" : "Sábado, 12/12 · 15:15";
   const finalSchedule = label === "Master" ? "Domingo, 13/12 · 08:30" : "Domingo, 13/12 · 09:45";
   const thirdPlaceMatch = matches.find((match) => match.stage?.stageType === "FINAL" && match.order === 2);
